@@ -103,7 +103,7 @@ export function ScrollExperience({
   }, []);
 
   const scrollToProgress = useCallback(
-    (progress: number) => {
+    (progress: number, immediate = false) => {
       const el = trackRef.current;
       if (!el) return;
       const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
@@ -116,16 +116,27 @@ export function ScrollExperience({
         focusSection(null);
         setSectionFilter(null);
         setMatrixInteractive(false);
-        setCameraOwnership("CINEMATIC_SCROLL");
+        if (progress <= 0.03) {
+          scrollTimelineState.progress = 0;
+          scrollTimelineState.outerOpacity = 1;
+          scrollTimelineState.crowdOpacity = 1;
+          scrollTimelineState.matrixMix = 0;
+          scrollTimelineState.stageDim = 0;
+          scrollTimelineState.isSeatPreviewActive = false;
+          setCameraOwnership("STADIUM_OVERVIEW");
+          setExperienceState("VENUE_OVERVIEW");
+        } else {
+          setCameraOwnership("CINEMATIC_SCROLL");
+        }
       }
 
       const lenis = lenisRef.current;
       if (lenis) {
         lenis.start();
-        if (!prefersReducedMotion) {
-          lenis.scrollTo(targetY, { duration: 0.95 });
+        if (immediate || prefersReducedMotion) {
+          lenis.scrollTo(targetY, { immediate: true });
         } else {
-          window.scrollTo({ top: targetY, behavior: "auto" });
+          lenis.scrollTo(targetY, { duration: 0.95 });
         }
       } else {
         window.scrollTo({ top: targetY, behavior: "auto" });
@@ -136,6 +147,7 @@ export function ScrollExperience({
       focusSection,
       prefersReducedMotion,
       setCameraOwnership,
+      setExperienceState,
       setInspectedSeat,
       setMatrixInteractive,
       setPreviewSeat,
@@ -187,8 +199,26 @@ export function ScrollExperience({
   );
 
   const handleBackToVenue = useCallback(() => {
-    scrollToProgress(0);
+    scrollToProgress(0, true);
   }, [scrollToProgress]);
+
+  const handleSeatViewShortcut = useCallback(() => {
+    const state = useExperienceStore.getState();
+    const bookingState = useBookingStore.getState();
+    const targetSecId =
+      state.standExploreSectionId ?? state.focusedSectionId ?? "SEC-104";
+    const candidateId =
+      bookingState.selectedSeatIds[0] ??
+      state.inspectedSeatId ??
+      canonical.seats.find(
+        (s) => s.sectionId === targetSecId && s.availability === "AVAILABLE"
+      )?.id ??
+      canonical.seats[0]?.id;
+
+    if (!candidateId) return;
+    enterStandExplore(null);
+    setPreviewSeat(candidateId);
+  }, [canonical.seats, enterStandExplore, setPreviewSeat]);
 
   return (
     <div className="min-h-screen bg-[#080A0F] text-[#F5F4EF]">
@@ -236,6 +266,7 @@ export function ScrollExperience({
         venueName={venue.name}
         onExploreClick={handleBackToVenue}
         onSkipToSeats={handleSkipToSeats}
+        onSeatViewClick={handleSeatViewShortcut}
       />
 
       {/* Scroll Track Spacer driving GSAP ScrollTrigger */}

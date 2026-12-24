@@ -15,10 +15,10 @@ interface StadiumGeometryProps {
   venue: VenueConfiguration;
 }
 
-const RIB_COUNT = 36;
+const RIB_COUNT = 44;
 const TUNNEL_COUNT = 12;
 const BOLLARD_COUNT = 18;
-const FLOODPOD_COUNT = 12;
+const FLOODPOD_COUNT = 20;
 
 export function StadiumGeometry({ venue }: StadiumGeometryProps) {
   const outerArchitectureGroupRef = useRef<THREE.Group>(null);
@@ -136,7 +136,7 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         outerRx: outerRadiusX - 0.5,
         outerRz: outerRadiusZ - 0.5,
         yBottom: 0,
-        yTop: wallHeight * 0.78,
+        yTop: wallHeight * 0.58,
         segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
@@ -150,8 +150,8 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         innerRz: outerRadiusZ - 0.45,
         outerRx: outerRadiusX + 0.15,
         outerRz: outerRadiusZ + 0.15,
-        yBottom: 2.2,
-        yTop: wallHeight * 0.72,
+        yBottom: 2.0,
+        yTop: wallHeight * 0.54,
         segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
@@ -189,31 +189,32 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
     [floorRadiusX, floorRadiusZ]
   );
 
-  // Subtle warm amber stadium perimeter crown ring above upper stands
+  // Warm golden stadium perimeter crown ring above upper stands
   const upperWarmCrownGeom = useMemo(
     () =>
       createEllipticalRingGeometry({
-        innerRx: outerRadiusX - 5.9,
-        innerRz: outerRadiusZ - 5.9,
-        outerRx: outerRadiusX - 5.3,
-        outerRz: outerRadiusZ - 5.3,
-        yBottom: wallHeight * 0.78 - 1.4,
-        yTop: wallHeight * 0.78 - 0.65,
+        innerRx: outerRadiusX - 7.9,
+        innerRz: outerRadiusZ - 7.9,
+        outerRx: outerRadiusX - 7.2,
+        outerRz: outerRadiusZ - 7.2,
+        yBottom: wallHeight * 0.58 - 0.45,
+        yTop: wallHeight * 0.58 + 0.15,
         segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
   );
 
+  // Open-roof dark-steel outer tension ring & slim inner compression ring (replaces flat chunky collar)
   const roofCantileverGeom = useMemo(
     () =>
       createEllipticalRingGeometry({
-        innerRx: outerRadiusX - 5.2,
-        innerRz: outerRadiusZ - 5.2,
-        outerRx: outerRadiusX + 1.4,
-        outerRz: outerRadiusZ + 1.4,
-        yBottom: wallHeight * 0.78,
-        yTop: wallHeight * 0.78 + 1.6,
-        segments: 64,
+        innerRx: outerRadiusX - 1.2,
+        innerRz: outerRadiusZ - 1.2,
+        outerRx: outerRadiusX + 0.9,
+        outerRz: outerRadiusZ + 0.9,
+        yBottom: wallHeight * 0.58,
+        yTop: wallHeight * 0.58 + 0.9,
+        segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
   );
@@ -221,13 +222,13 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
   const roofTrimGeom = useMemo(
     () =>
       createEllipticalRingGeometry({
-        innerRx: outerRadiusX - 5.35,
-        innerRz: outerRadiusZ - 5.35,
-        outerRx: outerRadiusX - 5.0,
-        outerRz: outerRadiusZ - 5.0,
-        yBottom: wallHeight * 0.78 - 0.05,
-        yTop: wallHeight * 0.78 + 0.2,
-        segments: 64,
+        innerRx: outerRadiusX - 7.8,
+        innerRz: outerRadiusZ - 7.8,
+        outerRx: outerRadiusX - 7.35,
+        outerRz: outerRadiusZ - 7.35,
+        yBottom: wallHeight * 0.58 + 0.6,
+        yTop: wallHeight * 0.58 + 1.0,
+        segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
   );
@@ -263,9 +264,9 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       for (let i = 0; i < RIB_COUNT; i += 1) {
         const theta = (i / RIB_COUNT) * Math.PI * 2;
         dummy.position.set(
-          (outerRadiusX - 0.6) * Math.sin(theta),
-          wallHeight * 0.4,
-          (outerRadiusZ - 0.6) * Math.cos(theta)
+          (outerRadiusX - 0.5) * Math.sin(theta),
+          wallHeight * 0.29,
+          (outerRadiusZ - 0.5) * Math.cos(theta)
         );
         dummy.rotation.set(-0.08, theta, 0);
         dummy.scale.set(1, 1, 1);
@@ -279,11 +280,11 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       for (let i = 0; i < RIB_COUNT; i += 1) {
         const theta = (i / RIB_COUNT) * Math.PI * 2;
         dummy.position.set(
-          (outerRadiusX - 2.6) * Math.sin(theta),
-          wallHeight * 0.78 + 0.75,
-          (outerRadiusZ - 2.6) * Math.cos(theta)
+          (outerRadiusX - 3.9) * Math.sin(theta),
+          wallHeight * 0.58 + 0.85,
+          (outerRadiusZ - 3.9) * Math.cos(theta)
         );
-        dummy.rotation.set(0, theta, 0);
+        dummy.rotation.set(-0.06, theta, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         roofTrussesRef.current.setMatrixAt(i, dummy.matrix);
@@ -295,11 +296,11 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       for (let i = 0; i < FLOODPOD_COUNT; i += 1) {
         const theta = (i / FLOODPOD_COUNT) * Math.PI * 2;
         dummy.position.set(
-          (outerRadiusX - 4.8) * Math.sin(theta),
-          wallHeight * 0.78 + 1.3,
-          (outerRadiusZ - 4.8) * Math.cos(theta)
+          (outerRadiusX - 7.1) * Math.sin(theta),
+          wallHeight * 0.58 + 0.8,
+          (outerRadiusZ - 7.1) * Math.cos(theta)
         );
-        dummy.rotation.set(0.32, theta, 0);
+        dummy.rotation.set(0.36, theta, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         floodPodsRef.current.setMatrixAt(i, dummy.matrix);
@@ -546,24 +547,24 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
           args={[undefined, undefined, RIB_COUNT]}
           frustumCulled={false}
         >
-          <boxGeometry args={[1.15, wallHeight * 0.8 + 1.4, 3.8]} />
+          <boxGeometry args={[0.95, wallHeight * 0.62, 3.2]} />
           <meshStandardMaterial
             ref={ribMatRef}
-            color="#525a6d"
-            roughness={0.52}
-            metalness={0.44}
+            color="#363d4c"
+            roughness={0.55}
+            metalness={0.48}
           />
         </instancedMesh>
       </group>
 
-      {/* Cantilevered Perimeter Roof, Trusses & Arena Floodlight Pods */}
+      {/* Open Cantilevered Steel Roof Canopy Lattice & Floodlight Pods */}
       <group ref={roofGroupRef} name="roofGroup">
         <mesh geometry={roofCantileverGeom}>
           <meshStandardMaterial
             ref={roofMatRef}
-            color="#464d5f"
-            roughness={0.54}
-            metalness={0.5}
+            color="#242936"
+            roughness={0.52}
+            metalness={0.62}
           />
         </mesh>
 
@@ -572,12 +573,12 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
           args={[undefined, undefined, RIB_COUNT]}
           frustumCulled={false}
         >
-          <boxGeometry args={[0.85, 1.35, 7.6]} />
+          <boxGeometry args={[0.46, 0.9, 10.6]} />
           <meshStandardMaterial
             ref={trussMatRef}
-            color="#656e82"
-            roughness={0.42}
-            metalness={0.75}
+            color="#50586b"
+            roughness={0.4}
+            metalness={0.8}
           />
         </instancedMesh>
 
@@ -586,30 +587,30 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
           args={[undefined, undefined, FLOODPOD_COUNT]}
           frustumCulled={false}
         >
-          <boxGeometry args={[2.2, 0.95, 1.2]} />
+          <boxGeometry args={[1.8, 0.75, 0.95]} />
           <meshStandardMaterial
-            color="#fff2d6"
-            emissive="#ffedd0"
-            emissiveIntensity={1.2}
-            roughness={0.25}
+            color="#fff6e3"
+            emissive="#ffebd0"
+            emissiveIntensity={1.65}
+            roughness={0.2}
           />
         </instancedMesh>
 
         <mesh geometry={roofTrimGeom}>
           <meshStandardMaterial
             ref={trimMatRef}
-            color="#f5ca8a"
-            emissive="#f5ca8a"
-            emissiveIntensity={0.68}
+            color="#ffd89c"
+            emissive="#ffd89c"
+            emissiveIntensity={0.95}
           />
         </mesh>
 
         <mesh geometry={upperWarmCrownGeom}>
           <meshStandardMaterial
-            color="#f3c17a"
-            emissive="#f3c17a"
-            emissiveIntensity={0.55}
-            roughness={0.3}
+            color="#ffcf8a"
+            emissive="#ffcf8a"
+            emissiveIntensity={0.78}
+            roughness={0.25}
           />
         </mesh>
       </group>

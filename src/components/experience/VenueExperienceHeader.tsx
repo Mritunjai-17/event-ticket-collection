@@ -15,6 +15,7 @@ interface VenueExperienceHeaderProps {
   venueName: string;
   onExploreClick: () => void;
   onSkipToSeats: () => void;
+  onSeatViewClick: () => void;
 }
 
 const STAGES = [
@@ -29,11 +30,23 @@ export function VenueExperienceHeader({
   venueName,
   onExploreClick,
   onSkipToSeats,
+  onSeatViewClick,
 }: VenueExperienceHeaderProps) {
   const progressBarRef = useRef<HTMLDivElement>(null);
   const experienceState = useExperienceStore((s) => s.experienceState);
   const isMatrixInteractive = useExperienceStore((s) => s.isMatrixInteractive);
+  const previewSeatId = useExperienceStore((s) => s.previewSeatId);
+  const standExploreSectionId = useExperienceStore(
+    (s) => s.standExploreSectionId
+  );
   const selectedSeatIds = useBookingStore((s) => s.selectedSeatIds);
+
+  const activeMode: "stadium" | "matrix" | "seat" =
+    previewSeatId || standExploreSectionId
+      ? "seat"
+      : isMatrixInteractive
+        ? "matrix"
+        : "stadium";
 
   const activeStage: "explore" | "select" | "review" =
     experienceState === "CHECKOUT"
@@ -74,7 +87,7 @@ export function VenueExperienceHeader({
           </Link>
 
           <div className="min-w-0">
-            <h1 className="truncate font-display text-[16px] leading-tight font-medium tracking-tight text-[#F5F5F5] sm:text-[18px]">
+            <h1 className="truncate font-display text-[15px] leading-tight font-medium tracking-tight text-[#F5F5F5] sm:text-[17px]">
               {event.title}
             </h1>
             <p className="mt-0.5 truncate text-[12px] text-[#A1A1AA] sm:text-[12.5px]">
@@ -83,8 +96,37 @@ export function VenueExperienceHeader({
           </div>
         </div>
 
-        {/* Middle Region: Intentional Negative Space */}
-        <div className="hidden flex-1 md:block" aria-hidden="true" />
+        {/* Center Region: Compact Segmented Mode Switcher (Stadium | Seat Map | Seat View) */}
+        <div
+          role="group"
+          aria-label="Stadium view mode"
+          className="hidden items-center rounded-[6px] border border-white/[0.08] bg-[#191B20]/90 p-0.5 text-[12.5px] md:flex"
+        >
+          {(
+            [
+              { id: "stadium", label: "Stadium", onClick: onExploreClick },
+              { id: "matrix", label: "Seat Map", onClick: onSkipToSeats },
+              { id: "seat", label: "Seat View", onClick: onSeatViewClick },
+            ] as const
+          ).map((mode) => {
+            const active = activeMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={mode.onClick}
+                aria-pressed={active}
+                className={`h-8 rounded-[4px] px-3.5 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E85336] ${
+                  active
+                    ? "bg-[#E85336] text-white"
+                    : "text-[#A1A1AA] hover:text-[#F5F5F5]"
+                }`}
+              >
+                {mode.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Right Region: Customer-Facing Booking Progress */}
         <nav
@@ -151,6 +193,38 @@ export function VenueExperienceHeader({
             );
           })}
         </nav>
+      </div>
+
+      {/* Mobile Segmented Mode Bar (< md) */}
+      <div
+        role="group"
+        aria-label="Mobile stadium view mode"
+        className="grid grid-cols-3 border-t border-white/[0.06] bg-[#111216]/95 text-[12px] md:hidden"
+      >
+        {(
+          [
+            { id: "stadium", label: "Stadium", onClick: onExploreClick },
+            { id: "matrix", label: "Seat Map", onClick: onSkipToSeats },
+            { id: "seat", label: "Seat View", onClick: onSeatViewClick },
+          ] as const
+        ).map((mode) => {
+          const active = activeMode === mode.id;
+          return (
+            <button
+              key={`mob-${mode.id}`}
+              type="button"
+              onClick={mode.onClick}
+              aria-pressed={active}
+              className={`h-9 font-medium transition-colors ${
+                active
+                  ? "border-b-2 border-[#E85336] text-[#F5F5F5]"
+                  : "text-[#A1A1AA]"
+              }`}
+            >
+              {mode.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Minimal 1.5px Venue Exploration Progress Track */}

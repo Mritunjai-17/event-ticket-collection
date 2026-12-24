@@ -82,6 +82,36 @@ const BEAM_FRAGMENT = `
   }
 `;
 
+const HALO_FRAGMENT = `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 p = (vUv - 0.5) * 2.0;
+    float d = length(p);
+    float glow = exp(-d * d * 2.6) * smoothstep(1.0, 0.15, d);
+    gl_FragColor = vec4(uColor, glow * uOpacity);
+  }
+`;
+
+const HAZE_FRAGMENT = `
+  uniform float uTime;
+  uniform float uOpacity;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 p = (vUv - 0.5) * 2.0;
+    float d = length(p);
+    float drift = 0.5 + 0.5 * sin(vUv.x * 8.0 + uTime * 0.4) * cos(vUv.y * 6.0 - uTime * 0.3);
+    float mask = exp(-d * d * 3.1) * smoothstep(1.0, 0.1, d);
+    vec3 col = mix(uColorA, uColorB, drift);
+    gl_FragColor = vec4(col, mask * uOpacity * (0.65 + 0.35 * drift));
+  }
+`;
+
 const FIXTURES = [
   { x: -14.2, zOffset: 3.5, yDrop: 0.4, phase: 0.0, sweepX: 0.44, sweepZ: 0.38 },
   { x: -10.5, zOffset: 3.5, yDrop: 0.4, phase: 0.8, sweepX: 0.55, sweepZ: -0.22 },
@@ -172,20 +202,59 @@ export function StageConfiguration({ venue, theme }: StageConfigurationProps) {
     [theme.primary, theme.secondary]
   );
 
+  const haloMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: BEAM_VERTEX,
+        fragmentShader: HALO_FRAGMENT,
+        uniforms: {
+          uColor: { value: new THREE.Color("#f02daa") },
+          uOpacity: { value: 0.42 },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    []
+  );
+
+  const hazeMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: BEAM_VERTEX,
+        fragmentShader: HAZE_FRAGMENT,
+        uniforms: {
+          uTime: { value: 0 },
+          uOpacity: { value: 0.32 },
+          uColorA: { value: new THREE.Color("#f02daa") },
+          uColorB: { value: new THREE.Color(theme.primary) },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    [theme.primary]
+  );
+
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
     const speed = prefersReducedMotion ? 0.1 : 0.95;
 
     ledMaterial.uniforms.uTime.value += delta * speed;
     sideLedMaterial.uniforms.uTime.value += delta * speed;
+    hazeMaterial.uniforms.uTime.value += delta * speed;
 
     const dim = scrollTimelineState.isSeatPreviewActive
       ? 0
       : scrollTimelineState.stageDim;
     ledMaterial.uniforms.uOpacity.value = 1 - dim * 0.45;
     sideLedMaterial.uniforms.uOpacity.value = (1 - dim * 0.45) * 0.9;
+    haloMaterial.uniforms.uOpacity.value = (1 - dim) * 0.42;
+    hazeMaterial.uniforms.uOpacity.value = (1 - dim) * 0.32;
 
-    const beamOp = (1 - dim) * 0.24;
+    const beamOp = (1 - dim) * 0.28;
     if (beamsContainerRef.current) {
       beamsContainerRef.current.visible = beamOp > 0.015;
     }
@@ -219,6 +288,23 @@ export function StageConfiguration({ venue, theme }: StageConfigurationProps) {
 
   return (
     <group name="stageGroup">
+      {/* Soft HDR Bloom Halo Behind Main Stage Wall + Drifting Floor Concert Haze */}
+      {stageConfiguration.hasLedScreens && (
+        <mesh
+          position={[0, isTheater ? 8.2 : 11.2, stageZ - stageD * 0.46]}
+          material={haloMaterial}
+        >
+          <planeGeometry args={[isTheater ? 28 : 42, isTheater ? 16 : 24]} />
+        </mesh>
+      )}
+      <mesh
+        position={[0, 0.25, stageZ + 12]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={hazeMaterial}
+      >
+        <planeGeometry args={[42, 34]} />
+      </mesh>
+
       {/* Main Performance Deck */}
       <mesh position={[0, 1.2, stageZ]} receiveShadow>
         <boxGeometry args={[stageW, 2.4, stageD]} />

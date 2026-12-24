@@ -53,7 +53,7 @@ export function LiveAudience({ venue, sections, theme }: LiveAudienceProps) {
   );
 
   const targetCount =
-    graphicsQuality === "HIGH" ? 2100 : graphicsQuality === "MEDIUM" ? 1200 : 460;
+    graphicsQuality === "HIGH" ? 3100 : graphicsQuality === "MEDIUM" ? 1750 : 680;
 
   const audience = useMemo<AudienceAgent[]>(() => {
     const rng = createSeededRandom(20270815);
@@ -93,7 +93,7 @@ export function LiveAudience({ venue, sections, theme }: LiveAudienceProps) {
         scaleY: 0.92 + rng() * 0.28,
         phase: rng() * Math.PI * 2,
         clothing: CLOTHING_TONES[Math.floor(rng() * CLOTHING_TONES.length)],
-        hasPhoneLight: rng() < 0.56,
+        hasPhoneLight: rng() < 0.68,
       });
     }
 
@@ -121,7 +121,7 @@ export function LiveAudience({ venue, sections, theme }: LiveAudienceProps) {
         scaleY: 0.86 + rng() * 0.22,
         phase: rng() * Math.PI * 2,
         clothing: CLOTHING_TONES[Math.floor(rng() * CLOTHING_TONES.length)],
-        hasPhoneLight: rng() < 0.48,
+        hasPhoneLight: rng() < 0.58,
       });
       void s;
     }

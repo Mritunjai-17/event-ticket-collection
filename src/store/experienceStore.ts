@@ -48,7 +48,7 @@ interface ExperienceStoreState {
 
 export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   experienceState: "VENUE_LOADING",
-  cameraOwnership: "CINEMATIC_SCROLL",
+  cameraOwnership: "STADIUM_OVERVIEW",
   isMatrixInteractive: false,
   standExploreSectionId: null,
   focusedSectionId: null,
@@ -82,7 +82,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
         ? "SEAT_PREVIEW"
         : state.isMatrixInteractive
           ? "MATRIX_OVERVIEW"
-          : "CINEMATIC_SCROLL",
+          : "STADIUM_OVERVIEW",
     })),
 
   focusSection: (focusedSectionId) =>
@@ -112,14 +112,14 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
         ? "SEAT_PREVIEW"
         : state.isMatrixInteractive
           ? "MATRIX_OVERVIEW"
-          : "CINEMATIC_SCROLL",
+          : "STADIUM_OVERVIEW",
       experienceState: previewSeatId
         ? "SEAT_PREVIEW"
         : state.focusedSectionId
           ? "SECTION_FOCUS"
           : state.isMatrixInteractive
             ? "MATRIX_READY"
-            : state.experienceState,
+            : "VENUE_OVERVIEW",
     })),
 
   setGraphicsQuality: (graphicsQuality) => set({ graphicsQuality }),
@@ -155,7 +155,7 @@ export const useExperienceStore = create<ExperienceStoreState>((set) => ({
   resetExperienceState: () =>
     set({
       experienceState: "VENUE_LOADING",
-      cameraOwnership: "CINEMATIC_SCROLL",
+      cameraOwnership: "STADIUM_OVERVIEW",
       isMatrixInteractive: false,
       standExploreSectionId: null,
       focusedSectionId: null,

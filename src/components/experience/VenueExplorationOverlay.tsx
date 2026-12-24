@@ -74,7 +74,7 @@ export function VenueExplorationOverlay({
 
   const inviteLine =
     experienceState === "VENUE_OVERVIEW"
-      ? "Hover stands or scroll to explore"
+      ? "Drag to orbit · Hover stands or scroll"
       : experienceState === "VENUE_APPROACH"
         ? "Hover stands or continue scrolling"
         : "Entering arena interior";
@@ -246,7 +246,12 @@ export function VenueExplorationOverlay({
                       Discover your view
                     </span>
                     <div className="flex items-center gap-2 text-[13px] font-medium text-[#F5F5F5]">
-                      <span>{inviteLine}</span>
+                      <span className="sm:hidden">
+                        {experienceState === "VENUE_OVERVIEW"
+                          ? "Drag to orbit · Tap stands or scroll"
+                          : inviteLine}
+                      </span>
+                      <span className="hidden sm:inline">{inviteLine}</span>
                       <motion.span
                         animate={
                           prefersReducedMotion ? undefined : { y: [0, 4, 0] }

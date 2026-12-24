@@ -137,10 +137,10 @@ export function MasterScrollTimeline({
             scrollTimelineState.progress = p;
             const interactive = p >= 0.9;
             const nextState = stateForProgress(p);
+            const store = useExperienceStore.getState();
 
             if (nextState !== lastState) {
               lastState = nextState;
-              const store = useExperienceStore.getState();
               if (
                 !(
                   interactive &&
@@ -158,7 +158,19 @@ export function MasterScrollTimeline({
                 setCameraOwnership("MATRIX_OVERVIEW");
               } else {
                 focusSection(null);
-                setCameraOwnership("CINEMATIC_SCROLL");
+                setCameraOwnership(
+                  p <= 0.03 ? "STADIUM_OVERVIEW" : "CINEMATIC_SCROLL"
+                );
+              }
+            } else if (
+              !interactive &&
+              !store.standExploreSectionId &&
+              !store.previewSeatId
+            ) {
+              const desired =
+                p <= 0.03 ? "STADIUM_OVERVIEW" : "CINEMATIC_SCROLL";
+              if (store.cameraOwnership !== desired) {
+                setCameraOwnership(desired);
               }
             }
           },

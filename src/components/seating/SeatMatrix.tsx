@@ -535,12 +535,12 @@ export function SeatMatrix({
             <p className="mb-2 text-[12px] text-[#E85336]">{selectionNotice}</p>
           )}
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen((v) => !v)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-[4px] bg-[#15171D] px-3 text-[12px] text-[#F5F4EF]"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-[4px] bg-[#191B20] px-3 text-[12px] text-[#F5F5F5]"
               >
                 <ChevronUp
                   className={`h-3.5 w-3.5 transition-transform ${
@@ -553,7 +553,7 @@ export function SeatMatrix({
                 <button
                   type="button"
                   onClick={handleBackToFullMap}
-                  className="min-h-[44px] rounded-[4px] bg-[#15171D] px-3 text-[12px] font-medium text-[#E85336]"
+                  className="min-h-[40px] rounded-[4px] bg-[#191B20] px-3 text-[12px] font-medium text-[#E85336]"
                 >
                   Full Map
                 </button>
@@ -561,22 +561,25 @@ export function SeatMatrix({
               <button
                 type="button"
                 onClick={() => setAccessibleListOpen(true)}
-                className="min-h-[44px] rounded-[4px] bg-[#15171D] px-3 text-[12px] text-[#F5F4EF]"
+                className="min-h-[40px] rounded-[4px] bg-[#191B20] px-3 text-[12px] text-[#F5F5F5]"
               >
                 List
               </button>
               <button
                 type="button"
                 onClick={onBackToVenue}
-                className="min-h-[44px] px-2 text-[12px] text-[#B5B7BF]"
+                className="min-h-[40px] rounded-[4px] px-2.5 text-[12px] text-[#A1A1AA]"
               >
                 Venue
               </button>
               {viewSeatCandidate && (
                 <button
                   type="button"
-                  onClick={() => setPreviewSeat(viewSeatCandidate.id)}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-[4px] bg-[#15171D] px-2.5 text-[12px] font-medium text-[#F5F4EF]"
+                  onClick={() => {
+                    setMobileFiltersOpen(false);
+                    setPreviewSeat(viewSeatCandidate.id);
+                  }}
+                  className="ml-auto inline-flex min-h-[40px] items-center gap-1 rounded-[4px] bg-[#191B20] px-3 text-[12px] font-medium text-[#F5F5F5]"
                 >
                   <Eye className="h-3.5 w-3.5 text-[#E85336]" />
                   View
@@ -584,16 +587,19 @@ export function SeatMatrix({
               )}
             </div>
 
-            <button
-              type="button"
-              disabled={selectedSeats.length === 0}
-              onClick={() => router.push("/checkout")}
-              className="min-h-[44px] rounded-[4px] bg-[#E85336] px-4 text-[12px] font-semibold text-white disabled:opacity-40"
-            >
-              {selectedSeats.length > 0
-                ? `Continue (${selectedSeats.length}) · ${formatINR(totals.total)}`
-                : "Select seats"}
-            </button>
+            {selectedSeats.length > 0 && (
+              <button
+                type="button"
+                onClick={() => router.push("/checkout")}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-[#E85336] px-4 text-[13px] font-semibold text-white"
+              >
+                <span>
+                  Continue ({selectedSeats.length}) &middot;{" "}
+                  {formatINR(totals.total)}
+                </span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       )}

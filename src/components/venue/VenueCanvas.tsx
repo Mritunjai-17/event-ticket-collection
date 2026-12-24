@@ -133,7 +133,7 @@ export function VenueCanvas({
             antialias: graphicsQuality !== "LOW",
             powerPreference: "high-performance",
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.12,
+            toneMappingExposure: 1.24,
           }}
           onCreated={({ gl }) => {
             setGlElement(gl.domElement);

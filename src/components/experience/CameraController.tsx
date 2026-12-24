@@ -34,6 +34,7 @@ export function CameraController({
   const lastPreviewSeatRef = useRef<string | null>(null);
   const lastStandExploreRef = useRef<string | null>(null);
   const initializedMatrixRef = useRef(false);
+  const initializedOverviewRef = useRef(false);
 
   // Subtle cursor parallax in Stadium Overview (CINEMATIC_SCROLL)
   const cursorTargetRef = useRef({ x: 0, y: 0 });
@@ -106,7 +107,10 @@ export function CameraController({
     toPos: [number, number, number],
     toTarget: [number, number, number],
     duration = 0.78,
-    endOwnership: "MATRIX_OVERVIEW" | "SECTION_FOCUS" = "MATRIX_OVERVIEW"
+    endOwnership:
+      | "STADIUM_OVERVIEW"
+      | "MATRIX_OVERVIEW"
+      | "SECTION_FOCUS" = "MATRIX_OVERVIEW"
   ) => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -272,9 +276,20 @@ export function CameraController({
       return;
     }
 
-    // Returning from Seat Preview back to Seat Map / Focused Section
+    // Returning from Seat Preview back to Stadium Overview, Seat Map, or Focused Section
     if (prevSeatId) {
       scrollTimelineState.isSeatPreviewActive = false;
+      const store = useExperienceStore.getState();
+      if (!store.isMatrixInteractive) {
+        initializedOverviewRef.current = true;
+        animateOrbitCameraTo(
+          framing.overview.position,
+          framing.overview.target,
+          0.95,
+          "STADIUM_OVERVIEW"
+        );
+        return;
+      }
       if (focusedSectionId) {
         const sec = sectionMap.get(focusedSectionId);
         if (sec) {
@@ -367,9 +382,18 @@ export function CameraController({
     if (prevStandId) {
       killActiveTween();
       scrollTimelineState.isSeatPreviewActive = false;
+      const inOverviewTop = scrollTimelineState.progress <= 0.03;
       const startPos = camera.position.clone();
-      const endPos = new THREE.Vector3(...scrollTimelineState.cameraPos);
-      const endTarget = new THREE.Vector3(...scrollTimelineState.cameraTarget);
+      const endPos = new THREE.Vector3(
+        ...(inOverviewTop
+          ? framing.overview.position
+          : scrollTimelineState.cameraPos)
+      );
+      const endTarget = new THREE.Vector3(
+        ...(inOverviewTop
+          ? framing.overview.target
+          : scrollTimelineState.cameraTarget)
+      );
       const startQuat = camera.quaternion.clone();
       const targetMat = new THREE.Matrix4().lookAt(
         endPos,
@@ -399,30 +423,56 @@ export function CameraController({
         },
         onComplete: () => {
           tweenRef.current = null;
-          setCameraOwnership("CINEMATIC_SCROLL");
+          if (inOverviewTop) {
+            initializedOverviewRef.current = true;
+            if (controlsRef.current) {
+              controlsRef.current.target.copy(endTarget);
+              controlsRef.current.update();
+            }
+            setCameraOwnership("STADIUM_OVERVIEW");
+          } else {
+            setCameraOwnership("CINEMATIC_SCROLL");
+          }
         },
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [standExploreSectionId]);
 
-  // Initialize OrbitControls pose when interactive matrix begins
+  // Initialize OrbitControls pose cleanly between Stadium Overview & Interactive Matrix
   useEffect(() => {
     const controls = controlsRef.current;
-    if (previewSeatId) return;
+    if (previewSeatId || standExploreSectionId) return;
 
     if (isMatrixInteractive && controls) {
+      initializedOverviewRef.current = false;
       if (!initializedMatrixRef.current) {
         camera.position.set(...framing.matrixView.position);
         controls.target.set(...framing.matrixView.target);
         controls.update();
         initializedMatrixRef.current = true;
       }
-    } else if (!isMatrixInteractive) {
+    } else if (!isMatrixInteractive && cameraOwnership === "STADIUM_OVERVIEW" && controls) {
       initializedMatrixRef.current = false;
+      if (!initializedOverviewRef.current && !tweenRef.current) {
+        camera.position.set(...framing.overview.position);
+        controls.target.set(...framing.overview.target);
+        controls.update();
+        initializedOverviewRef.current = true;
+      }
+    } else if (!isMatrixInteractive && cameraOwnership === "CINEMATIC_SCROLL") {
+      initializedMatrixRef.current = false;
+      initializedOverviewRef.current = false;
       killActiveTween();
     }
-  }, [camera, framing, isMatrixInteractive, previewSeatId]);
+  }, [
+    camera,
+    cameraOwnership,
+    framing,
+    isMatrixInteractive,
+    previewSeatId,
+    standExploreSectionId,
+  ]);
 
   // Section-level zoom transition
   useEffect(() => {
@@ -601,27 +651,37 @@ export function CameraController({
     }
   });
 
-  if (!isMatrixInteractive || previewSeatId || standExploreSectionId) {
-    return null;
-  }
-
-  return (
-    <OrbitControls
-      ref={controlsRef}
-      makeDefault
-      enabled={
+    const orbitActive =
+      !previewSeatId &&
+      !standExploreSectionId &&
+      (cameraOwnership === "STADIUM_OVERVIEW" ||
         cameraOwnership === "MATRIX_OVERVIEW" ||
-        cameraOwnership === "SECTION_FOCUS"
-      }
-      enableDamping
-      dampingFactor={0.08}
-      enableZoom
-      enablePan
-      minDistance={12}
-      maxDistance={Math.max(260, framing.matrixView.distance * 1.45)}
-      minPolarAngle={0.08}
-      maxPolarAngle={Math.PI * 0.42}
-      rotateSpeed={0.65}
-    />
-  );
+        cameraOwnership === "SECTION_FOCUS");
+
+    if (!orbitActive) {
+      return null;
+    }
+
+    const isOverviewOrbit = cameraOwnership === "STADIUM_OVERVIEW";
+
+    return (
+      <OrbitControls
+        ref={controlsRef}
+        makeDefault
+        enabled={orbitActive}
+        enableDamping
+        dampingFactor={0.08}
+        enableZoom
+        enablePan={!isOverviewOrbit}
+        minDistance={isOverviewOrbit ? 44 : 12}
+        maxDistance={
+          isOverviewOrbit
+            ? Math.max(250, framing.overview.distance * 1.45)
+            : Math.max(260, framing.matrixView.distance * 1.45)
+        }
+        minPolarAngle={isOverviewOrbit ? 0.14 : 0.08}
+        maxPolarAngle={isOverviewOrbit ? Math.PI * 0.44 : Math.PI * 0.42}
+        rotateSpeed={0.68}
+      />
+    );
 }
