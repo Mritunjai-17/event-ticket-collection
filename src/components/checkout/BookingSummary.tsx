@@ -1,0 +1,200 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { getEventById } from "@/data/events";
+import { getShowById } from "@/data/shows";
+import { formatINR } from "@/data/ticketCategories";
+import { VENUE_CONFIGS } from "@/data/venues";
+import {
+  resolveSelectedSeatObjects,
+  useBookingStore,
+} from "@/store/bookingStore";
+import { calculateBookingTotal } from "@/utils/calculateBookingTotal";
+import { PaymentPlaceholder } from "./PaymentPlaceholder";
+
+export function BookingSummary() {
+  const [paymentOpen, setPaymentOpen] = useState(false);
+
+  const selectedEventId = useBookingStore((s) => s.selectedEventId);
+  const selectedShowId = useBookingStore((s) => s.selectedShowId);
+  const selectedSeatIds = useBookingStore((s) => s.selectedSeatIds);
+
+  const event = selectedEventId ? getEventById(selectedEventId) : undefined;
+  const show = selectedShowId ? getShowById(selectedShowId) : undefined;
+  const venue = show ? VENUE_CONFIGS[show.venueConfigId] : undefined;
+
+  const selectedSeats = useMemo(
+    () =>
+      resolveSelectedSeatObjects(
+        selectedEventId,
+        selectedShowId,
+        selectedSeatIds
+      ),
+    [selectedEventId, selectedShowId, selectedSeatIds]
+  );
+
+  const totals = useMemo(
+    () =>
+      calculateBookingTotal(selectedSeats, show?.bookingFeePercent ?? 0.08),
+    [selectedSeats, show?.bookingFeePercent]
+  );
+
+  if (!event || !show || selectedSeats.length === 0) {
+    return (
+      <div className="site-container py-20 text-center">
+        <div className="mx-auto max-w-xl bg-[#FFFFFF] p-10">
+          <h1 className="font-display text-[28px] font-bold text-[#191919]">
+            No seats selected yet
+          </h1>
+          <p className="mt-2 text-[15px] text-[#767671]">
+            Explore an event, pick a show timing, and select seats inside the 3D
+            venue matrix to review your booking summary.
+          </p>
+          <Link
+            href="/events"
+            className="mt-6 inline-flex h-11 items-center rounded-[4px] bg-[#E85336] px-6 text-[14px] font-semibold text-white hover:bg-[#d3462b]"
+          >
+            Browse events
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="site-container py-12 md:py-16">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DEDDD7] pb-6">
+        <div>
+          <p className="text-[14px] font-medium text-[#E85336]">
+            Booking summary
+          </p>
+          <h1 className="mt-1 font-display text-[clamp(2rem,3.6vw,3rem)] leading-tight font-bold tracking-tight text-[#191919]">
+            Review your selection
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-6 text-[14px]">
+          <Link
+            href={`/events/${event.slug}/book?show=${show.id}`}
+            className="inline-flex h-10 items-center gap-1.5 font-semibold text-[#191919] transition-colors hover:text-[#E85336]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Edit Seats
+          </Link>
+          <Link
+            href={`/events/${event.slug}`}
+            className="inline-flex h-10 items-center text-[#767671] transition-colors hover:text-[#191919]"
+          >
+            Return to Event
+          </Link>
+        </div>
+      </div>
+
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+        <div className="space-y-8 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-6 bg-[#FFFFFF] p-6 sm:grid-cols-12 sm:items-center">
+            <img
+              src={event.artwork}
+              alt={`${event.title} at ${event.venueName}`}
+              className="aspect-[16/10] w-full object-cover sm:col-span-5"
+            />
+            <div className="space-y-2 sm:col-span-7">
+              <p className="text-[13px] font-medium text-[#E85336]">
+                {event.category}
+              </p>
+              <h2 className="font-display text-[22px] font-bold text-[#191919]">
+                {event.title}
+              </h2>
+              <p className="text-[14px] text-[#767671]">
+                {show.dayLabel} &middot; {show.startTime}
+              </p>
+              <p className="text-[14px] text-[#767671]">
+                {venue?.name ?? event.venueName}, {event.city}
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-[#FFFFFF] p-6">
+            <div className="flex items-center justify-between border-b border-[#DEDDD7] pb-3">
+              <h3 className="font-display text-[18px] font-bold text-[#191919]">
+                Selected seats ({totals.quantity})
+              </h3>
+              <span className="text-[13px] text-[#767671]">Ticket price</span>
+            </div>
+
+            <ul className="divide-y divide-[#DEDDD7]">
+              {selectedSeats.map((seat) => (
+                <li
+                  key={seat.id}
+                  className="flex items-center justify-between py-3.5 text-[14px]"
+                >
+                  <div>
+                    <p className="font-semibold text-[#191919]">
+                      {seat.sectionName} &middot; Row {seat.rowLabel} &middot;
+                      Seat {seat.seatNumber}
+                    </p>
+                    <p className="text-[13px] text-[#767671]">
+                      {seat.category} tier
+                    </p>
+                  </div>
+                  <span className="font-semibold text-[#191919] tabular-nums">
+                    {formatINR(seat.price)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5">
+          <div className="sticky top-24 space-y-5 border-t border-[#DEDDD7] pt-8 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-12">
+            <h3 className="font-display text-[22px] font-bold text-[#191919]">
+              Order breakdown
+            </h3>
+
+            <div className="space-y-3 border-y border-[#DEDDD7] py-4 text-[14px]">
+              <div className="flex justify-between text-[#767671]">
+                <span>Tickets ({totals.quantity})</span>
+                <span className="font-medium text-[#191919] tabular-nums">
+                  {formatINR(totals.subtotal)}
+                </span>
+              </div>
+              <div className="flex justify-between text-[#767671]">
+                <span>
+                  Demo booking fee ({Math.round(show.bookingFeePercent * 100)}%)
+                </span>
+                <span className="tabular-nums">{formatINR(totals.fees)}</span>
+              </div>
+              <div className="flex justify-between pt-2 text-[18px] font-bold text-[#191919]">
+                <span>Total</span>
+                <span className="tabular-nums">{formatINR(totals.total)}</span>
+              </div>
+            </div>
+
+            <p className="text-[13px] leading-relaxed text-[#767671]">
+              Frontend demonstration only. No payment details are requested and
+              no real admission tickets are issued.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setPaymentOpen(true)}
+              className="h-12 w-full rounded-[4px] bg-[#E85336] px-6 text-[14px] font-semibold text-white transition-colors hover:bg-[#d3462b]"
+            >
+              Proceed to Payment
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <PaymentPlaceholder
+        isOpen={paymentOpen}
+        onClose={() => setPaymentOpen(false)}
+        eventTitle={event.title}
+        totalFormatted={formatINR(totals.total)}
+      />
+    </div>
+  );
+}
