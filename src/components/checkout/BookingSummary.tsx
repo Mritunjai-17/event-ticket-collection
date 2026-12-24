@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, User } from "lucide-react";
 import { getEventById } from "@/data/events";
 import { getShowById } from "@/data/shows";
 import { formatINR } from "@/data/ticketCategories";
@@ -11,6 +11,7 @@ import {
   resolveSelectedSeatObjects,
   useBookingStore,
 } from "@/store/bookingStore";
+import { useDemoAuthStore } from "@/store/demoAuthStore";
 import { calculateBookingTotal } from "@/utils/calculateBookingTotal";
 import { PaymentPlaceholder } from "./PaymentPlaceholder";
 
@@ -20,6 +21,12 @@ export function BookingSummary() {
   const selectedEventId = useBookingStore((s) => s.selectedEventId);
   const selectedShowId = useBookingStore((s) => s.selectedShowId);
   const selectedSeatIds = useBookingStore((s) => s.selectedSeatIds);
+  const clearSelectedSeats = useBookingStore((s) => s.clearSelectedSeats);
+
+  const user = useDemoAuthStore((s) => s.user);
+  const openSignInModal = useDemoAuthStore((s) => s.openSignInModal);
+  const openAccountDrawer = useDemoAuthStore((s) => s.openAccountDrawer);
+  const saveDemoBooking = useDemoAuthStore((s) => s.saveDemoBooking);
 
   const event = selectedEventId ? getEventById(selectedEventId) : undefined;
   const show = selectedShowId ? getShowById(selectedShowId) : undefined;
@@ -118,6 +125,43 @@ export function BookingSummary() {
 
           <div className="bg-[#FFFFFF] p-6">
             <div className="flex items-center justify-between border-b border-[#DEDDD7] pb-3">
+              <h3 className="flex items-center gap-2 font-display text-[18px] font-bold text-[#191919]">
+                <User className="h-4 w-4 text-[#E85336]" />
+                Attendee details
+              </h3>
+              <button
+                type="button"
+                onClick={() => openSignInModal(true)}
+                className="text-[13px] font-semibold text-[#E85336] hover:underline"
+              >
+                {user ? "Edit" : "Sign in to auto-fill"}
+              </button>
+            </div>
+            {user ? (
+              <div className="mt-3 grid grid-cols-1 gap-2 text-[14px] sm:grid-cols-3">
+                <div>
+                  <p className="text-[12px] text-[#767671]">Name</p>
+                  <p className="font-semibold text-[#191919]">{user.name}</p>
+                </div>
+                <div>
+                  <p className="text-[12px] text-[#767671]">Email</p>
+                  <p className="font-medium text-[#191919]">{user.email}</p>
+                </div>
+                <div>
+                  <p className="text-[12px] text-[#767671]">Mobile</p>
+                  <p className="font-medium text-[#191919]">{user.phone}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-[14px] text-[#767671]">
+                Checking out as guest. Sign in to save your contact details and
+                keep your demo passes stored locally.
+              </p>
+            )}
+          </div>
+
+          <div className="bg-[#FFFFFF] p-6">
+            <div className="flex items-center justify-between border-b border-[#DEDDD7] pb-3">
               <h3 className="font-display text-[18px] font-bold text-[#191919]">
                 Selected seats ({totals.quantity})
               </h3>
@@ -194,6 +238,33 @@ export function BookingSummary() {
         onClose={() => setPaymentOpen(false)}
         eventTitle={event.title}
         totalFormatted={formatINR(totals.total)}
+        onSaveDemoPass={() => {
+          const code = `EV-${String(Date.now()).slice(-5)}`;
+          saveDemoBooking({
+            referenceCode: code,
+            eventId: event.id,
+            eventTitle: event.title,
+            eventSlug: event.slug,
+            venueName: venue?.name ?? event.venueName,
+            city: event.city,
+            dayLabel: show.dayLabel,
+            startTime: show.startTime,
+            seats: selectedSeats.map((s) => ({
+              sectionName: s.sectionName,
+              rowLabel: s.rowLabel,
+              seatNumber: s.seatNumber,
+              category: s.category,
+              price: s.price,
+            })),
+            total: totals.total,
+            holderName: user?.name ?? "Guest Attendee",
+            holderEmail: user?.email ?? "guest@eventra.demo",
+            holderPhone: user?.phone ?? "—",
+          });
+          clearSelectedSeats();
+          setPaymentOpen(false);
+          openAccountDrawer(true);
+        }}
       />
     </div>
   );

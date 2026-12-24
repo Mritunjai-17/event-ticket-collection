@@ -1,10 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type Lenis from "lenis";
-import { ArrowLeft } from "lucide-react";
 import { AccessibleSeatList } from "@/components/seating/AccessibleSeatList";
 import { AccessibleSeatMatrix2D } from "@/components/seating/AccessibleSeatMatrix2D";
 import { SeatMatrix } from "@/components/seating/SeatMatrix";
@@ -17,8 +15,8 @@ import type { VenueConfiguration } from "@/types/venue";
 import { generateCanonicalSeats } from "@/utils/generateSeats";
 import { scrollTimelineState } from "@/utils/scrollTimelineState";
 import { MasterScrollTimeline } from "./MasterScrollTimeline";
-import { SeatMatrixTransition } from "./SeatMatrixTransition";
-import { StadiumReveal } from "./StadiumReveal";
+import { VenueExperienceHeader } from "./VenueExperienceHeader";
+import { VenueExplorationOverlay } from "./VenueExplorationOverlay";
 
 const VenueCanvas = dynamic(
   () => import("@/components/venue/VenueCanvas").then((m) => m.VenueCanvas),
@@ -30,14 +28,6 @@ interface ScrollExperienceProps {
   show: ShowItem;
   venue: VenueConfiguration;
 }
-
-const PHASE_STEPS = [
-  { id: "VENUE_OVERVIEW", label: "Venue", progress: 0 },
-  { id: "VENUE_APPROACH", label: "Approach", progress: 0.25 },
-  { id: "ARCHITECTURAL_CUTAWAY", label: "Cutaway", progress: 0.48 },
-  { id: "MATRIX_REVEAL", label: "Matrix", progress: 0.72 },
-  { id: "MATRIX_READY", label: "Select seats", progress: 1 },
-] as const;
 
 export function ScrollExperience({
   event,
@@ -51,7 +41,6 @@ export function ScrollExperience({
   const selectEventAndShow = useBookingStore((s) => s.selectEventAndShow);
   const setSectionFilter = useBookingStore((s) => s.setSectionFilter);
 
-  const experienceState = useExperienceStore((s) => s.experienceState);
   const isVenueReady = useExperienceStore((s) => s.isVenueReady);
   const is2DMatrixFallbackOpen = useExperienceStore(
     (s) => s.is2DMatrixFallbackOpen
@@ -67,6 +56,9 @@ export function ScrollExperience({
   const setMatrixInteractive = useExperienceStore((s) => s.setMatrixInteractive);
   const setCameraOwnership = useExperienceStore((s) => s.setCameraOwnership);
   const focusSection = useExperienceStore((s) => s.focusSection);
+  const enterStandExplore = useExperienceStore((s) => s.enterStandExplore);
+  const setPreviewSeat = useExperienceStore((s) => s.setPreviewSeat);
+  const setInspectedSeat = useExperienceStore((s) => s.setInspectedSeat);
   const set2DMatrixFallbackOpen = useExperienceStore(
     (s) => s.set2DMatrixFallbackOpen
   );
@@ -77,12 +69,19 @@ export function ScrollExperience({
   useEffect(() => {
     selectEventAndShow(event.id, show.id);
 
+    const prevBodyBg = document.body.style.backgroundColor;
+    const prevOverscroll = document.documentElement.style.overscrollBehaviorY;
+    document.body.style.backgroundColor = "#080A0F";
+    document.documentElement.style.overscrollBehaviorY = "none";
+
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const mobileQuery = window.matchMedia("(max-width: 767px)");
     setPrefersReducedMotion(motionQuery.matches);
     setGraphicsQuality(mobileQuery.matches ? "MEDIUM" : "HIGH");
 
     return () => {
+      document.body.style.backgroundColor = prevBodyBg;
+      document.documentElement.style.overscrollBehaviorY = prevOverscroll;
       resetExperienceState();
     };
   }, [
@@ -110,11 +109,14 @@ export function ScrollExperience({
       const maxScroll = Math.max(0, el.offsetHeight - window.innerHeight);
       const targetY = el.offsetTop + maxScroll * progress;
 
-      if (progress < 0.85) {
+      if (progress < 0.9) {
+        enterStandExplore(null);
+        setPreviewSeat(null);
+        setInspectedSeat(null);
         focusSection(null);
         setSectionFilter(null);
         setMatrixInteractive(false);
-        setCameraOwnership("SCROLL_CONTROLLED");
+        setCameraOwnership("CINEMATIC_SCROLL");
       }
 
       const lenis = lenisRef.current;
@@ -130,10 +132,13 @@ export function ScrollExperience({
       }
     },
     [
+      enterStandExplore,
       focusSection,
       prefersReducedMotion,
       setCameraOwnership,
+      setInspectedSeat,
       setMatrixInteractive,
+      setPreviewSeat,
       setSectionFilter,
     ]
   );
@@ -146,8 +151,10 @@ export function ScrollExperience({
 
     scrollTimelineState.progress = 1;
     scrollTimelineState.outerOpacity = 0;
+    scrollTimelineState.crowdOpacity = 0;
     scrollTimelineState.matrixMix = 1;
     scrollTimelineState.stageDim = 1;
+    scrollTimelineState.isSeatPreviewActive = false;
 
     const lenis = lenisRef.current;
     if (lenis) {
@@ -157,28 +164,34 @@ export function ScrollExperience({
       window.scrollTo({ top: targetY, behavior: "auto" });
     }
 
+    enterStandExplore(null);
+    setPreviewSeat(null);
     setMatrixInteractive(true);
-    setCameraOwnership("USER_CONTROLLED");
+    setCameraOwnership("MATRIX_OVERVIEW");
     setExperienceState("MATRIX_READY");
-  }, [setCameraOwnership, setExperienceState, setMatrixInteractive]);
+  }, [
+    enterStandExplore,
+    setCameraOwnership,
+    setExperienceState,
+    setMatrixInteractive,
+    setPreviewSeat,
+  ]);
+
+  const handleSelectStandSeats = useCallback(
+    (sectionId: string) => {
+      handleSkipToSeats();
+      focusSection(sectionId);
+      setSectionFilter(sectionId);
+    },
+    [focusSection, handleSkipToSeats, setSectionFilter]
+  );
 
   const handleBackToVenue = useCallback(() => {
     scrollToProgress(0);
   }, [scrollToProgress]);
 
-  const currentStepIdx = PHASE_STEPS.findIndex((p) => {
-    if (
-      experienceState === "SECTION_FOCUS" ||
-      experienceState === "SEAT_SELECTION" ||
-      experienceState === "BOOKING_REVIEW"
-    ) {
-      return p.id === "MATRIX_READY";
-    }
-    return p.id === experienceState;
-  });
-
   return (
-    <div className="min-h-screen bg-[#15171D] text-[#F5F4EF]">
+    <div className="min-h-screen bg-[#080A0F] text-[#F5F4EF]">
       {!fallbackMode && (
         <MasterScrollTimeline
           trackRef={trackRef}
@@ -217,65 +230,20 @@ export function ScrollExperience({
         </div>
       )}
 
-      {/* Minimal Fixed Venue Header */}
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-[#15171D]/92 py-3">
-        <div className="site-container flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Link
-              href={`/events/${event.slug}`}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#B5B7BF] transition-colors hover:text-[#F5F4EF]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">Back</span>
-            </Link>
-
-            <span className="h-4 w-px bg-white/15" />
-
-            <div>
-              <h1 className="font-display text-[15px] font-bold text-[#F5F4EF]">
-                {event.title}
-              </h1>
-              <p className="text-[12px] text-[#B5B7BF]">
-                {show.dayLabel} &middot; {show.startTime} &middot; {venue.name}
-              </p>
-            </div>
-          </div>
-
-          <div className="hidden items-center gap-3 text-[13px] md:flex">
-            {PHASE_STEPS.map((step, idx) => {
-              const active = idx === currentStepIdx;
-              const passed = idx < currentStepIdx;
-              return (
-                <div key={step.id} className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => scrollToProgress(step.progress)}
-                    className={`font-medium transition-colors ${
-                      active
-                        ? "text-[#E85336]"
-                        : passed
-                          ? "text-[#F5F4EF] hover:text-[#E85336]"
-                          : "text-[#B5B7BF]/55 hover:text-[#B5B7BF]"
-                    }`}
-                  >
-                    {step.label}
-                  </button>
-                  {idx < PHASE_STEPS.length - 1 && (
-                    <span className="h-px w-4 bg-white/15" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </header>
+      <VenueExperienceHeader
+        event={event}
+        show={show}
+        venueName={venue.name}
+        onExploreClick={handleBackToVenue}
+        onSkipToSeats={handleSkipToSeats}
+      />
 
       {/* Scroll Track Spacer driving GSAP ScrollTrigger */}
       {!fallbackMode && (
         <div
           ref={trackRef}
           aria-hidden="true"
-          className="pointer-events-none relative z-10 h-[250dvh] w-full md:h-[360dvh]"
+          className="pointer-events-none relative z-10 h-[280dvh] w-full md:h-[400dvh]"
         />
       )}
 
@@ -291,11 +259,14 @@ export function ScrollExperience({
         />
       )}
 
-      <StadiumReveal
-        venueName={venue.name}
+      <VenueExplorationOverlay
+        sections={canonical.sections}
+        seats={canonical.seats}
+        categories={show.ticketCategories}
         onSkipToSeats={handleSkipToSeats}
+        onSelectStandSeats={handleSelectStandSeats}
+        onResetOverview={handleBackToVenue}
       />
-      <SeatMatrixTransition onSkipToSeats={handleSkipToSeats} />
       <SeatTooltip
         seatMap={canonical.seatMap}
         sectionMap={canonical.sectionMap}

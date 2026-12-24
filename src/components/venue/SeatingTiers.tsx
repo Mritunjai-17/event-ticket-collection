@@ -34,9 +34,13 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
   const setSectionFilter = useBookingStore((s) => s.setSectionFilter);
 
   const focusedSectionId = useExperienceStore((s) => s.focusedSectionId);
+  const standExploreSectionId = useExperienceStore(
+    (s) => s.standExploreSectionId
+  );
   const hoveredSectionId = useExperienceStore((s) => s.hoveredSectionId);
   const isMatrixInteractive = useExperienceStore((s) => s.isMatrixInteractive);
   const previewSeatId = useExperienceStore((s) => s.previewSeatId);
+  const enterStandExplore = useExperienceStore((s) => s.enterStandExplore);
   const focusSection = useExperienceStore((s) => s.focusSection);
   const setHoveredSection = useExperienceStore((s) => s.setHoveredSection);
 
@@ -70,10 +74,15 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
 
   useFrame(() => {
     if (!labelsGroupRef.current) return;
-    labelsGroupRef.current.visible = scrollTimelineState.matrixMix > 0.35;
+    labelsGroupRef.current.visible =
+      (scrollTimelineState.matrixMix > 0.35 ||
+        (!isMatrixInteractive &&
+          hoveredSectionId !== null &&
+          !standExploreSectionId)) &&
+      !scrollTimelineState.isSeatPreviewActive;
   });
 
-  const sectionsInteractive = isMatrixInteractive && !previewSeatId;
+  const sectionsInteractive = !previewSeatId && !standExploreSectionId;
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     pointerDownRef.current = { x: e.clientX, y: e.clientY };
@@ -92,8 +101,12 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
     if (dist > 6) return;
 
     e.stopPropagation();
-    focusSection(sectionId);
-    setSectionFilter(sectionId);
+    if (isMatrixInteractive) {
+      focusSection(sectionId);
+      setSectionFilter(sectionId);
+    } else {
+      enterStandExplore(sectionId);
+    }
   };
 
   return (
@@ -138,7 +151,7 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
               </mesh>
             )}
 
-            {/* Floor section hit pad & subtle section hover highlight */}
+            {/* Floor section hit pad & luminous stand hover highlight */}
             <mesh
               geometry={overlay}
               onPointerDown={handlePointerDown}
@@ -163,7 +176,15 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
               <meshBasicMaterial
                 color={isFocused ? "#E85336" : catColor}
                 transparent
-                opacity={isFocused ? 0.14 : isHovered ? 0.24 : 0}
+                opacity={
+                  isFocused
+                    ? 0.16
+                    : isHovered
+                      ? isMatrixInteractive
+                        ? 0.28
+                        : 0.42
+                      : 0
+                }
                 depthWrite={false}
                 side={THREE.DoubleSide}
               />
@@ -172,22 +193,25 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
         );
       })}
 
-      {/* Section Identification Labels (revealed during Matrix phases) */}
+      {/* Section Identification Labels (revealed during Matrix or active Stand hover) */}
       <group ref={labelsGroupRef} name="sectionLabelsGroup" visible={false}>
         {sectionMeshes.map(({ sec, labelTex }) =>
-          labelTex ? (
+          labelTex &&
+          focusedSectionId !== sec.id &&
+          (scrollTimelineState.matrixMix > 0.35 ||
+            hoveredSectionId === sec.id) ? (
             <mesh
               key={`lbl-${sec.id}`}
               position={[
                 sec.centerPosition[0],
-                sec.centerPosition[1] + 2.8,
+                sec.centerPosition[1] + 2.2,
                 sec.centerPosition[2],
               ]}
-              rotation={[-Math.PI / 2.25, 0, 0]}
+              rotation={[-Math.PI / 2.5, 0, 0]}
               raycast={() => null}
             >
-              <planeGeometry args={[5.4, 2.0]} />
-              <meshBasicMaterial map={labelTex} transparent opacity={0.95} />
+              <planeGeometry args={[5.6, 2.2]} />
+              <meshBasicMaterial map={labelTex} transparent opacity={0.94} />
             </mesh>
           ) : null
         )}

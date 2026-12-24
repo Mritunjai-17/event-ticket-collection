@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, Search, X } from "lucide-react";
+import { Menu, Search, User, X } from "lucide-react";
+import { DemoAccountModals } from "@/components/auth/DemoAccountModals";
 import { useBookingStore } from "@/store/bookingStore";
+import { useDemoAuthStore } from "@/store/demoAuthStore";
 
 const NAV_CATEGORIES = [
   { label: "Music", href: "/events?category=Music", value: "Music" },
@@ -25,6 +27,11 @@ export function SiteNavbar() {
   const selectedSeatIds = useBookingStore((s) => s.selectedSeatIds);
   const selectedEventId = useBookingStore((s) => s.selectedEventId);
   const selectedShowId = useBookingStore((s) => s.selectedShowId);
+
+  const user = useDemoAuthStore((s) => s.user);
+  const savedTicketsCount = useDemoAuthStore((s) => s.savedTickets.length);
+  const openSignInModal = useDemoAuthStore((s) => s.openSignInModal);
+  const openAccountDrawer = useDemoAuthStore((s) => s.openAccountDrawer);
 
   const hasSelection =
     selectedSeatIds.length > 0 && selectedEventId && selectedShowId;
@@ -156,6 +163,29 @@ export function SiteNavbar() {
               : "Selection"}
           </Link>
 
+          {user ? (
+            <button
+              type="button"
+              onClick={() => openAccountDrawer(true)}
+              aria-label="Open member account and saved passes"
+              className="hidden h-9 items-center gap-1.5 rounded-[4px] border border-[#DEDDD7] bg-[#FFFFFF] px-3 text-[13px] font-semibold text-[#191919] transition-colors hover:border-[#191919] sm:inline-flex"
+            >
+              <User className="h-3.5 w-3.5 text-[#E85336]" />
+              <span>{user.name.split(" ")[0]}</span>
+              {savedTicketsCount > 0 && (
+                <span className="text-[#767671]">({savedTicketsCount})</span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openSignInModal(true)}
+              className="hidden h-9 items-center rounded-[4px] border border-[#DEDDD7] bg-[#FFFFFF] px-3.5 text-[13px] font-semibold text-[#191919] transition-colors hover:border-[#E85336] hover:text-[#E85336] sm:inline-flex"
+            >
+              Sign in
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
@@ -209,9 +239,39 @@ export function SiteNavbar() {
                 </Link>
               ))}
             </div>
+            <div className="border-t border-[#DEDDD7] pt-3">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openAccountDrawer(true);
+                  }}
+                  className="inline-flex h-10 items-center gap-2 text-[14px] font-semibold text-[#191919]"
+                >
+                  <User className="h-4 w-4 text-[#E85336]" />
+                  <span>
+                    {user.name} ({savedTicketsCount} passes)
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    openSignInModal(true);
+                  }}
+                  className="inline-flex h-10 items-center rounded-[4px] bg-[#191919] px-4 text-[13.5px] font-semibold text-white"
+                >
+                  Sign in to save tickets
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
+
+      <DemoAccountModals />
     </header>
   );
 }

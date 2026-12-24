@@ -15,22 +15,52 @@ interface StadiumGeometryProps {
   venue: VenueConfiguration;
 }
 
-const RIB_COUNT = 32;
+const RIB_COUNT = 36;
 const TUNNEL_COUNT = 12;
+const BOLLARD_COUNT = 18;
+const FLOODPOD_COUNT = 12;
 
 export function StadiumGeometry({ venue }: StadiumGeometryProps) {
   const outerArchitectureGroupRef = useRef<THREE.Group>(null);
   const roofGroupRef = useRef<THREE.Group>(null);
+  const surroundingsGroupRef = useRef<THREE.Group>(null);
   const outerMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const glazingMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const facadeBandMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const ribMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const roofMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const trussMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const trimMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const ribsRef = useRef<THREE.InstancedMesh>(null);
+  const roofTrussesRef = useRef<THREE.InstancedMesh>(null);
+  const floodPodsRef = useRef<THREE.InstancedMesh>(null);
+  const bollardsRef = useRef<THREE.InstancedMesh>(null);
   const tunnelsRef = useRef<THREE.InstancedMesh>(null);
+  const stairsRef = useRef<THREE.InstancedMesh>(null);
 
   const textures = useMemo(() => getArenaTextures(), []);
   const { floorRadiusX, floorRadiusZ, outerRadiusX, outerRadiusZ, wallHeight } =
     venue.dimensions;
+
+  const plazaGeom = useMemo(
+    () =>
+      createEllipticalFloorGeometry(outerRadiusX + 48, outerRadiusZ + 48, 48),
+    [outerRadiusX, outerRadiusZ]
+  );
+
+  const plazaCurbGeom = useMemo(
+    () =>
+      createEllipticalRingGeometry({
+        innerRx: outerRadiusX + 1.5,
+        innerRz: outerRadiusZ + 1.5,
+        outerRx: outerRadiusX + 6.0,
+        outerRz: outerRadiusZ + 6.0,
+        yBottom: 0,
+        yTop: 0.35,
+        segments: 64,
+      }),
+    [outerRadiusX, outerRadiusZ]
+  );
 
   const floorGeom = useMemo(
     () =>
@@ -57,8 +87,8 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       createEllipticalRingGeometry({
         innerRx: floorRadiusX + 11.8,
         innerRz: floorRadiusZ + 11.8,
-        outerRx: floorRadiusX + 14.5,
-        outerRz: floorRadiusZ + 14.5,
+        outerRx: floorRadiusX + 14.6,
+        outerRz: floorRadiusZ + 14.6,
         yBottom: 7.4,
         yTop: 9.8,
         segments: 64,
@@ -75,8 +105,8 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         outerRz: floorRadiusZ + 0.8,
         yBottom: 2.3,
         yTop: 2.46,
-        startAngle: -2.1,
-        endAngle: 2.1,
+        startAngle: -2.15,
+        endAngle: 2.15,
         segments: 48,
       }),
     [floorRadiusX, floorRadiusZ]
@@ -91,8 +121,8 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         outerRz: floorRadiusZ + 14.2,
         yBottom: 10.6,
         yTop: 10.76,
-        startAngle: -2.15,
-        endAngle: 2.15,
+        startAngle: -2.2,
+        endAngle: 2.2,
         segments: 48,
       }),
     [floorRadiusX, floorRadiusZ]
@@ -103,11 +133,73 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       createEllipticalRingGeometry({
         innerRx: outerRadiusX - 3.2,
         innerRz: outerRadiusZ - 3.2,
-        outerRx: outerRadiusX,
-        outerRz: outerRadiusZ,
+        outerRx: outerRadiusX - 0.5,
+        outerRz: outerRadiusZ - 0.5,
         yBottom: 0,
         yTop: wallHeight * 0.78,
+        segments: 72,
+      }),
+    [outerRadiusX, outerRadiusZ, wallHeight]
+  );
+
+  // Sculpted glazed multi-level concourse facade sleeve outside structural wall
+  const facadeGlazingGeom = useMemo(
+    () =>
+      createEllipticalRingGeometry({
+        innerRx: outerRadiusX - 0.45,
+        innerRz: outerRadiusZ - 0.45,
+        outerRx: outerRadiusX + 0.15,
+        outerRz: outerRadiusZ + 0.15,
+        yBottom: 2.2,
+        yTop: wallHeight * 0.72,
+        segments: 72,
+      }),
+    [outerRadiusX, outerRadiusZ, wallHeight]
+  );
+
+  // Warm illuminated architectural entrance podium band around exterior
+  const facadeWarmBandGeom = useMemo(
+    () =>
+      createEllipticalRingGeometry({
+        innerRx: outerRadiusX - 0.1,
+        innerRz: outerRadiusZ - 0.1,
+        outerRx: outerRadiusX + 0.65,
+        outerRz: outerRadiusZ + 0.65,
+        yBottom: 1.6,
+        yTop: 2.35,
         segments: 64,
+      }),
+    [outerRadiusX, outerRadiusZ]
+  );
+
+  // Warm golden concourse crown & interior arena LED fascia ribbon
+  const interiorRibbonGeom = useMemo(
+    () =>
+      createEllipticalRingGeometry({
+        innerRx: floorRadiusX + 11.6,
+        innerRz: floorRadiusZ + 11.6,
+        outerRx: floorRadiusX + 11.95,
+        outerRz: floorRadiusZ + 11.95,
+        yBottom: 8.35,
+        yTop: 9.4,
+        startAngle: -2.18,
+        endAngle: 2.18,
+        segments: 72,
+      }),
+    [floorRadiusX, floorRadiusZ]
+  );
+
+  // Subtle warm amber stadium perimeter crown ring above upper stands
+  const upperWarmCrownGeom = useMemo(
+    () =>
+      createEllipticalRingGeometry({
+        innerRx: outerRadiusX - 5.9,
+        innerRz: outerRadiusZ - 5.9,
+        outerRx: outerRadiusX - 5.3,
+        outerRz: outerRadiusZ - 5.3,
+        yBottom: wallHeight * 0.78 - 1.4,
+        yTop: wallHeight * 0.78 - 0.65,
+        segments: 72,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
   );
@@ -115,10 +207,10 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
   const roofCantileverGeom = useMemo(
     () =>
       createEllipticalRingGeometry({
-        innerRx: outerRadiusX - 4.8,
-        innerRz: outerRadiusZ - 4.8,
-        outerRx: outerRadiusX + 1.0,
-        outerRz: outerRadiusZ + 1.0,
+        innerRx: outerRadiusX - 5.2,
+        innerRz: outerRadiusZ - 5.2,
+        outerRx: outerRadiusX + 1.4,
+        outerRz: outerRadiusZ + 1.4,
         yBottom: wallHeight * 0.78,
         yTop: wallHeight * 0.78 + 1.6,
         segments: 64,
@@ -129,16 +221,40 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
   const roofTrimGeom = useMemo(
     () =>
       createEllipticalRingGeometry({
-        innerRx: outerRadiusX - 5.0,
-        innerRz: outerRadiusZ - 5.0,
-        outerRx: outerRadiusX - 4.65,
-        outerRz: outerRadiusZ - 4.65,
+        innerRx: outerRadiusX - 5.35,
+        innerRz: outerRadiusZ - 5.35,
+        outerRx: outerRadiusX - 5.0,
+        outerRz: outerRadiusZ - 5.0,
         yBottom: wallHeight * 0.78 - 0.05,
         yTop: wallHeight * 0.78 + 0.2,
         segments: 64,
       }),
     [outerRadiusX, outerRadiusZ, wallHeight]
   );
+
+  // Calculate radial aisle stair step instances between bowl sections
+  const stairMatrices = useMemo(() => {
+    const mats: THREE.Matrix4[] = [];
+    const dummy = new THREE.Object3D();
+    const bowlSections = venue.seatingSections.filter((s) => !s.isFloorSection);
+    for (let i = 0; i < bowlSections.length - 1; i += 1) {
+      const a = bowlSections[i];
+      const b = bowlSections[i + 1];
+      if (a.tier !== b.tier) continue;
+      const gapAngle = (a.endAngle + b.startAngle) * 0.5;
+      for (let r = 0; r < a.rowCount; r += 1) {
+        const rx = a.innerRadiusX + r * a.rowDepth;
+        const rz = a.innerRadiusZ + r * a.rowDepth;
+        const y = a.baseElevation + r * a.rowRise + 0.08;
+        dummy.position.set(rx * Math.sin(gapAngle), y, rz * Math.cos(gapAngle));
+        dummy.rotation.set(0, gapAngle, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mats.push(dummy.matrix.clone());
+      }
+    }
+    return mats;
+  }, [venue.seatingSections]);
 
   useEffect(() => {
     const dummy = new THREE.Object3D();
@@ -147,15 +263,64 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       for (let i = 0; i < RIB_COUNT; i += 1) {
         const theta = (i / RIB_COUNT) * Math.PI * 2;
         dummy.position.set(
-          (outerRadiusX - 2.2) * Math.sin(theta),
-          wallHeight * 0.39,
-          (outerRadiusZ - 2.2) * Math.cos(theta)
+          (outerRadiusX - 0.6) * Math.sin(theta),
+          wallHeight * 0.4,
+          (outerRadiusZ - 0.6) * Math.cos(theta)
         );
-        dummy.rotation.set(0, theta, 0);
+        dummy.rotation.set(-0.08, theta, 0);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         ribsRef.current.setMatrixAt(i, dummy.matrix);
       }
       ribsRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (roofTrussesRef.current) {
+      for (let i = 0; i < RIB_COUNT; i += 1) {
+        const theta = (i / RIB_COUNT) * Math.PI * 2;
+        dummy.position.set(
+          (outerRadiusX - 2.6) * Math.sin(theta),
+          wallHeight * 0.78 + 0.75,
+          (outerRadiusZ - 2.6) * Math.cos(theta)
+        );
+        dummy.rotation.set(0, theta, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        roofTrussesRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      roofTrussesRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (floodPodsRef.current) {
+      for (let i = 0; i < FLOODPOD_COUNT; i += 1) {
+        const theta = (i / FLOODPOD_COUNT) * Math.PI * 2;
+        dummy.position.set(
+          (outerRadiusX - 4.8) * Math.sin(theta),
+          wallHeight * 0.78 + 1.3,
+          (outerRadiusZ - 4.8) * Math.cos(theta)
+        );
+        dummy.rotation.set(0.32, theta, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        floodPodsRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      floodPodsRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    if (bollardsRef.current) {
+      for (let i = 0; i < BOLLARD_COUNT; i += 1) {
+        const theta = (i / BOLLARD_COUNT) * Math.PI * 2;
+        dummy.position.set(
+          (outerRadiusX + 11.5) * Math.sin(theta),
+          0.95,
+          (outerRadiusZ + 11.5) * Math.cos(theta)
+        );
+        dummy.rotation.set(0, theta, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        bollardsRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      bollardsRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (tunnelsRef.current) {
@@ -167,14 +332,28 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
           (floorRadiusZ + 13.0) * Math.cos(theta)
         );
         dummy.rotation.set(0, theta, 0);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         tunnelsRef.current.setMatrixAt(i, dummy.matrix);
       }
       tunnelsRef.current.instanceMatrix.needsUpdate = true;
     }
-  }, [floorRadiusX, floorRadiusZ, outerRadiusX, outerRadiusZ, wallHeight]);
 
-  // Animate ONLY obstructive outer architecture and roof during Phase 03 cutaway
+    if (stairsRef.current && stairMatrices.length > 0) {
+      stairMatrices.forEach((m, idx) => {
+        stairsRef.current?.setMatrixAt(idx, m);
+      });
+      stairsRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [
+    floorRadiusX,
+    floorRadiusZ,
+    outerRadiusX,
+    outerRadiusZ,
+    stairMatrices,
+    wallHeight,
+  ]);
+
   useFrame(() => {
     const op = scrollTimelineState.outerOpacity;
     const isVisible = op > 0.02;
@@ -188,12 +367,18 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
       roofGroupRef.current.visible = isVisible;
       roofGroupRef.current.position.y = dropY;
     }
+    if (surroundingsGroupRef.current) {
+      surroundingsGroupRef.current.visible = isVisible;
+    }
 
     const isFading = op < 0.99;
     const mats = [
       outerMatRef.current,
+      glazingMatRef.current,
+      facadeBandMatRef.current,
       ribMatRef.current,
       roofMatRef.current,
+      trussMatRef.current,
       trimMatRef.current,
     ];
     for (const mat of mats) {
@@ -206,6 +391,38 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
 
   return (
     <group name="venue-architecture-root">
+      {/* Nighttime Stadium Plaza, Illuminated Bollards & Horizon Skyline */}
+      <group ref={surroundingsGroupRef} name="nighttimeSurroundingsGroup">
+        <mesh geometry={plazaGeom} position={[0, -0.15, 0]} receiveShadow>
+          <meshStandardMaterial
+            color="#0b0e16"
+            roughness={0.86}
+            metalness={0.12}
+          />
+        </mesh>
+        <mesh geometry={plazaCurbGeom} receiveShadow>
+          <meshStandardMaterial
+            map={textures?.concreteMap ?? null}
+            color="#2b303d"
+            roughness={0.82}
+            metalness={0.16}
+          />
+        </mesh>
+        <instancedMesh
+          ref={bollardsRef}
+          args={[undefined, undefined, BOLLARD_COUNT]}
+          frustumCulled={false}
+        >
+          <cylinderGeometry args={[0.18, 0.22, 1.9, 8]} />
+          <meshStandardMaterial
+            color="#f5d9a8"
+            emissive="#f5d9a8"
+            emissiveIntensity={0.8}
+            roughness={0.3}
+          />
+        </instancedMesh>
+      </group>
+
       {/* Persistent Arena Floor */}
       <group name="floorGroup">
         <mesh geometry={floorGeom} position={[0, 0, 0]} receiveShadow>
@@ -219,37 +436,45 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         </mesh>
         <mesh geometry={floorCurbGeom}>
           <meshStandardMaterial
-            color="#434754"
+            color="#3d424e"
             roughness={0.78}
             metalness={0.18}
           />
         </mesh>
       </group>
 
-      {/* Persistent Interior Concourse, Aisles & Railings */}
+      {/* Persistent Interior Concourse, Radial Staircases, Railings & Vomitories */}
       <group name="aisleGroup">
         <mesh geometry={concourseRing} receiveShadow>
           <meshStandardMaterial
             map={textures?.concreteMap ?? null}
             bumpMap={textures?.concreteBump ?? null}
             bumpScale={0.04}
-            color="#4c515f"
+            color="#454a58"
             roughness={0.82}
             metalness={0.14}
           />
         </mesh>
+        <mesh geometry={interiorRibbonGeom}>
+          <meshStandardMaterial
+            color={venue.lightingConfiguration.primaryColor}
+            emissive={venue.lightingConfiguration.primaryColor}
+            emissiveIntensity={0.45}
+            roughness={0.35}
+          />
+        </mesh>
         <mesh geometry={lowerRailGeom}>
           <meshStandardMaterial
-            color="#7d8494"
-            roughness={0.38}
-            metalness={0.75}
+            color="#808796"
+            roughness={0.36}
+            metalness={0.78}
           />
         </mesh>
         <mesh geometry={upperRailGeom}>
           <meshStandardMaterial
-            color="#7d8494"
-            roughness={0.38}
-            metalness={0.75}
+            color="#808796"
+            roughness={0.36}
+            metalness={0.78}
           />
         </mesh>
         <instancedMesh
@@ -259,22 +484,60 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
         >
           <boxGeometry args={[2.8, 2.4, 2.0]} />
           <meshStandardMaterial
-            color="#22252e"
+            color="#191c24"
             roughness={0.88}
             metalness={0.1}
           />
         </instancedMesh>
+        {stairMatrices.length > 0 && (
+          <instancedMesh
+            ref={stairsRef}
+            args={[undefined, undefined, stairMatrices.length]}
+            frustumCulled={false}
+          >
+            <boxGeometry args={[1.35, 0.24, 0.92]} />
+            <meshStandardMaterial
+              color="#525766"
+              roughness={0.84}
+              metalness={0.12}
+            />
+          </instancedMesh>
+        )}
       </group>
 
-      {/* Obstructive Outer Architecture (fades independently in Phase 03) */}
+      {/* Obstructive Outer Facade & Structural Piers (fades cleanly in cutaway) */}
       <group ref={outerArchitectureGroupRef} name="outerArchitectureGroup">
         <mesh geometry={outerWallGeom}>
           <meshStandardMaterial
             ref={outerMatRef}
             map={textures?.concreteMap ?? null}
-            color="#434855"
-            roughness={0.82}
-            metalness={0.18}
+            color="#353b4a"
+            roughness={0.78}
+            metalness={0.22}
+          />
+        </mesh>
+
+        {/* Illuminated Multi-Level Glazed Concourse Curtain Wall */}
+        <mesh geometry={facadeGlazingGeom}>
+          <meshStandardMaterial
+            ref={glazingMatRef}
+            map={textures?.facadeWindowMap ?? null}
+            emissiveMap={textures?.facadeWindowEmissive ?? null}
+            emissive="#ffe2b5"
+            emissiveIntensity={0.95}
+            roughness={0.26}
+            metalness={0.62}
+          />
+        </mesh>
+
+        {/* Warm architectural entrance facade podium ring */}
+        <mesh geometry={facadeWarmBandGeom}>
+          <meshStandardMaterial
+            ref={facadeBandMatRef}
+            color="#eccb9b"
+            emissive="#eccb9b"
+            emissiveIntensity={0.58}
+            roughness={0.35}
           />
         </mesh>
 
@@ -283,33 +546,70 @@ export function StadiumGeometry({ venue }: StadiumGeometryProps) {
           args={[undefined, undefined, RIB_COUNT]}
           frustumCulled={false}
         >
-          <boxGeometry args={[1.35, wallHeight * 0.78 + 1.4, 3.6]} />
+          <boxGeometry args={[1.15, wallHeight * 0.8 + 1.4, 3.8]} />
           <meshStandardMaterial
             ref={ribMatRef}
-            color="#5a6172"
-            roughness={0.62}
-            metalness={0.38}
+            color="#525a6d"
+            roughness={0.52}
+            metalness={0.44}
           />
         </instancedMesh>
       </group>
 
-      {/* Perimeter Cantilever Roof Ring (fades independently in Phase 03) */}
+      {/* Cantilevered Perimeter Roof, Trusses & Arena Floodlight Pods */}
       <group ref={roofGroupRef} name="roofGroup">
         <mesh geometry={roofCantileverGeom}>
           <meshStandardMaterial
             ref={roofMatRef}
-            color="#525868"
-            roughness={0.58}
-            metalness={0.45}
+            color="#464d5f"
+            roughness={0.54}
+            metalness={0.5}
           />
         </mesh>
+
+        <instancedMesh
+          ref={roofTrussesRef}
+          args={[undefined, undefined, RIB_COUNT]}
+          frustumCulled={false}
+        >
+          <boxGeometry args={[0.85, 1.35, 7.6]} />
+          <meshStandardMaterial
+            ref={trussMatRef}
+            color="#656e82"
+            roughness={0.42}
+            metalness={0.75}
+          />
+        </instancedMesh>
+
+        <instancedMesh
+          ref={floodPodsRef}
+          args={[undefined, undefined, FLOODPOD_COUNT]}
+          frustumCulled={false}
+        >
+          <boxGeometry args={[2.2, 0.95, 1.2]} />
+          <meshStandardMaterial
+            color="#fff2d6"
+            emissive="#ffedd0"
+            emissiveIntensity={1.2}
+            roughness={0.25}
+          />
+        </instancedMesh>
 
         <mesh geometry={roofTrimGeom}>
           <meshStandardMaterial
             ref={trimMatRef}
-            color={venue.lightingConfiguration.primaryColor}
-            emissive={venue.lightingConfiguration.primaryColor}
-            emissiveIntensity={0.45}
+            color="#f5ca8a"
+            emissive="#f5ca8a"
+            emissiveIntensity={0.68}
+          />
+        </mesh>
+
+        <mesh geometry={upperWarmCrownGeom}>
+          <meshStandardMaterial
+            color="#f3c17a"
+            emissive="#f3c17a"
+            emissiveIntensity={0.55}
+            roughness={0.3}
           />
         </mesh>
       </group>

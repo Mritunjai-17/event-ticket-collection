@@ -89,17 +89,17 @@ export function generateCanonicalSeats(
           availableCount += 1;
         }
 
-        // Compute realistic seated eye-level preview camera position
+        // Compute realistic seated/standing eye-level preview camera position
         const forward = new THREE.Vector3(0, 0, 1)
           .applyAxisAngle(new THREE.Vector3(0, 1, 0), orientationY)
           .normalize();
-        const eyeHeight = sec.tier === "FLOOR" ? 1.56 : 1.18;
-        const camX = x + forward.x * 0.24;
+        const eyeHeight = sec.tier === "FLOOR" ? 1.72 : 1.24;
+        const camX = x + forward.x * 0.28;
         const camY = y + eyeHeight;
-        const camZ = z + forward.z * 0.24;
+        const camZ = z + forward.z * 0.28;
 
         const lookY =
-          sec.tier === "UPPER" ? 3.2 : sec.tier === "LOWER" ? 4.4 : 4.8;
+          sec.tier === "UPPER" ? 4.5 : sec.tier === "LOWER" ? 6.0 : 7.8;
 
         const seat: SeatData = {
           id: seatId,

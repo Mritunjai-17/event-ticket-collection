@@ -31,22 +31,40 @@ export function CameraController({
   const lastResetRef = useRef(0);
   const lastZoomIdRef = useRef(0);
   const lastFocusedSectionRef = useRef<string | null>(null);
+  const lastPreviewSeatRef = useRef<string | null>(null);
+  const lastStandExploreRef = useRef<string | null>(null);
   const initializedMatrixRef = useRef(false);
+
+  // Subtle cursor parallax in Stadium Overview (CINEMATIC_SCROLL)
+  const cursorTargetRef = useRef({ x: 0, y: 0 });
+  const cursorSmoothRef = useRef({ x: 0, y: 0 });
+
+  // Restricted seat-level look-around state (active only in USER_LOOK_AROUND)
+  const lookAnchorRef = useRef(new THREE.Vector3());
+  const lookBaseEulerRef = useRef({ yaw: 0, pitch: 0 });
+  const lookTargetOffsetRef = useRef({ yaw: 0, pitch: 0 });
+  const lookCurrentOffsetRef = useRef({ yaw: 0, pitch: 0 });
+  const lookDraggingRef = useRef(false);
+  const lookLastPointerRef = useRef({ x: 0, y: 0 });
 
   const { camera, size, gl } = useThree();
   const aspect = size.width / Math.max(1, size.height);
   const usableWidthRatio = size.width >= 1024 ? 0.8 : 1;
 
   const framing = useMemo(
-    () => calculateVenueFraming(venue, 50, aspect, usableWidthRatio),
+    () => calculateVenueFraming(venue, 52, aspect, usableWidthRatio),
     [venue, aspect, usableWidthRatio]
   );
 
   const isMatrixInteractive = useExperienceStore((s) => s.isMatrixInteractive);
+  const standExploreSectionId = useExperienceStore(
+    (s) => s.standExploreSectionId
+  );
   const focusedSectionId = useExperienceStore((s) => s.focusedSectionId);
   const previewSeatId = useExperienceStore((s) => s.previewSeatId);
   const cameraOwnership = useExperienceStore((s) => s.cameraOwnership);
   const resetViewNonce = useExperienceStore((s) => s.resetViewNonce);
+  const resetLookNonce = useExperienceStore((s) => s.resetLookNonce);
   const zoomNonce = useExperienceStore((s) => s.zoomNonce);
   const prefersReducedMotion = useExperienceStore(
     (s) => s.prefersReducedMotion
@@ -73,23 +91,27 @@ export function CameraController({
     const cam = camera as THREE.PerspectiveCamera;
     cam.near = framing.near;
     cam.far = framing.far;
+    cam.fov = previewSeatId || standExploreSectionId ? 56 : 52;
     cam.updateProjectionMatrix();
-  }, [camera, framing]);
+  }, [camera, framing, previewSeatId, standExploreSectionId]);
 
-  const animateCameraTo = (
-    toPos: [number, number, number],
-    toTarget: [number, number, number],
-    duration = 0.75
-  ) => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-
+  const killActiveTween = () => {
     if (tweenRef.current) {
       tweenRef.current.kill();
       tweenRef.current = null;
     }
+  };
 
-    setCameraOwnership("SECTION_TRANSITION");
+  const animateOrbitCameraTo = (
+    toPos: [number, number, number],
+    toTarget: [number, number, number],
+    duration = 0.78,
+    endOwnership: "MATRIX_OVERVIEW" | "SECTION_FOCUS" = "MATRIX_OVERVIEW"
+  ) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    killActiveTween();
+
     const startPos = camera.position.clone();
     const endPos = new THREE.Vector3(...toPos);
     const startTarget = controls.target.clone();
@@ -108,32 +130,286 @@ export function CameraController({
       },
       onComplete: () => {
         tweenRef.current = null;
-        setCameraOwnership("USER_CONTROLLED");
+        setCameraOwnership(endOwnership);
       },
     });
   };
 
-  // Initialize OrbitControls pose cleanly on entering Seat Matrix or Seat Preview
+  // Drag-based restricted look-around listeners for USER_LOOK_AROUND
   useEffect(() => {
-    const controls = controlsRef.current;
+    const dom = gl.domElement;
+
+    const onDown = (e: PointerEvent) => {
+      if (
+        useExperienceStore.getState().cameraOwnership !== "USER_LOOK_AROUND" ||
+        e.button !== 0
+      ) {
+        return;
+      }
+      lookDraggingRef.current = true;
+      lookLastPointerRef.current = { x: e.clientX, y: e.clientY };
+      dom.setPointerCapture(e.pointerId);
+    };
+
+    const onMove = (e: PointerEvent) => {
+      if (!lookDraggingRef.current) return;
+      const dx = e.clientX - lookLastPointerRef.current.x;
+      const dy = e.clientY - lookLastPointerRef.current.y;
+      lookLastPointerRef.current = { x: e.clientX, y: e.clientY };
+
+      const sens = 0.0032;
+      lookTargetOffsetRef.current.yaw = THREE.MathUtils.clamp(
+        lookTargetOffsetRef.current.yaw - dx * sens,
+        -1.18,
+        1.18
+      );
+      lookTargetOffsetRef.current.pitch = THREE.MathUtils.clamp(
+        lookTargetOffsetRef.current.pitch - dy * sens,
+        -0.36,
+        0.62
+      );
+    };
+
+    const onUp = (e: PointerEvent) => {
+      if (!lookDraggingRef.current) return;
+      lookDraggingRef.current = false;
+      if (dom.hasPointerCapture(e.pointerId)) {
+        dom.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    dom.addEventListener("pointerdown", onDown);
+    dom.addEventListener("pointermove", onMove);
+    dom.addEventListener("pointerup", onUp);
+    dom.addEventListener("pointercancel", onUp);
+    return () => {
+      dom.removeEventListener("pointerdown", onDown);
+      dom.removeEventListener("pointermove", onMove);
+      dom.removeEventListener("pointerup", onUp);
+      dom.removeEventListener("pointercancel", onUp);
+    };
+  }, [gl]);
+
+  // Subtle normalized pointer tracking for overview cursor glide
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      if (prefersReducedMotion) return;
+      cursorTargetRef.current.x =
+        (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      cursorTargetRef.current.y =
+        (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onPointerMove);
+  }, [prefersReducedMotion]);
+
+  // Reset Look direction inside Seat Preview
+  useEffect(() => {
+    if (cameraOwnership !== "USER_LOOK_AROUND") return;
+    lookTargetOffsetRef.current = { yaw: 0, pitch: 0 };
+  }, [cameraOwnership, resetLookNonce]);
+
+  // Collision-safe smooth transition INTO & OUT OF Virtual Seat Preview
+  useEffect(() => {
+    if (previewSeatId === lastPreviewSeatRef.current) return;
+    const prevSeatId = lastPreviewSeatRef.current;
+    lastPreviewSeatRef.current = previewSeatId;
 
     if (previewSeatId) {
       const seat = seatMap.get(previewSeatId);
-      if (!seat || !controls) return;
+      if (!seat) return;
+      killActiveTween();
       scrollTimelineState.isSeatPreviewActive = true;
+      setCameraOwnership("SEAT_PREVIEW");
 
-      const eye = new THREE.Vector3(...seat.previewCameraPosition);
-      const look = new THREE.Vector3(...seat.previewLookAt);
-      const dir = look.clone().sub(eye).normalize();
-      const pivot = eye.clone().addScaledVector(dir, 0.25);
+      const startPos = camera.position.clone();
+      const endPos = new THREE.Vector3(...seat.previewCameraPosition);
+      const lookTarget = new THREE.Vector3(...seat.previewLookAt);
 
-      camera.position.copy(eye);
-      controls.target.copy(pivot);
-      controls.update();
+      const startQuat = camera.quaternion.clone();
+      const targetMat = new THREE.Matrix4().lookAt(
+        endPos,
+        lookTarget,
+        new THREE.Vector3(0, 1, 0)
+      );
+      const endQuat = new THREE.Quaternion().setFromRotationMatrix(targetMat);
+      const endEuler = new THREE.Euler().setFromQuaternion(endQuat, "YXZ");
+
+      // Lift arc midpoint slightly above adjacent seating rows when moving between distant seats
+      const dist = startPos.distanceTo(endPos);
+      const arcLift = dist > 20 ? 12 : dist > 3 ? 2.4 : 0.4;
+      const midPos = startPos
+        .clone()
+        .lerp(endPos, 0.5)
+        .add(new THREE.Vector3(0, arcLift, 0));
+
+      const state = { t: 0 };
+      tweenRef.current = gsap.to(state, {
+        t: 1,
+        duration: prefersReducedMotion ? 0.05 : dist > 20 ? 1.15 : 0.72,
+        ease: "power3.inOut",
+        onUpdate: () => {
+          const t = state.t;
+          const inv = 1 - t;
+          camera.position.set(
+            inv * inv * startPos.x + 2 * inv * t * midPos.x + t * t * endPos.x,
+            inv * inv * startPos.y + 2 * inv * t * midPos.y + t * t * endPos.y,
+            inv * inv * startPos.z + 2 * inv * t * midPos.z + t * t * endPos.z
+          );
+          camera.quaternion.slerpQuaternions(startQuat, endQuat, t);
+        },
+        onComplete: () => {
+          tweenRef.current = null;
+          lookAnchorRef.current.copy(endPos);
+          lookBaseEulerRef.current = { yaw: endEuler.y, pitch: endEuler.x };
+          lookTargetOffsetRef.current = { yaw: 0, pitch: 0 };
+          lookCurrentOffsetRef.current = { yaw: 0, pitch: 0 };
+          camera.position.copy(endPos);
+          camera.quaternion.copy(endQuat);
+          setCameraOwnership("USER_LOOK_AROUND");
+        },
+      });
       return;
     }
 
-    scrollTimelineState.isSeatPreviewActive = false;
+    // Returning from Seat Preview back to Seat Map / Focused Section
+    if (prevSeatId) {
+      scrollTimelineState.isSeatPreviewActive = false;
+      if (focusedSectionId) {
+        const sec = sectionMap.get(focusedSectionId);
+        if (sec) {
+          const secSeats = seatsBySection.get(focusedSectionId) ?? [];
+          const pose = calculateSectionFocusFraming(sec, secSeats, 52, aspect);
+          animateOrbitCameraTo(pose.position, pose.target, 0.9, "SECTION_FOCUS");
+          return;
+        }
+      }
+      animateOrbitCameraTo(
+        framing.matrixView.position,
+        framing.matrixView.target,
+        0.9,
+        "MATRIX_OVERVIEW"
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewSeatId]);
+
+  // Smooth fly-in to a clicked Stand during Stadium Overview & glide back
+  useEffect(() => {
+    if (standExploreSectionId === lastStandExploreRef.current) return;
+    const prevStandId = lastStandExploreRef.current;
+    lastStandExploreRef.current = standExploreSectionId;
+
+    if (previewSeatId || isMatrixInteractive) return;
+
+    if (standExploreSectionId) {
+      const secSeats = seats.filter((s) => s.sectionId === standExploreSectionId);
+      const midSeat =
+        secSeats[Math.floor(secSeats.length * 0.45)] ?? secSeats[0];
+      if (!midSeat) return;
+
+      killActiveTween();
+      scrollTimelineState.isSeatPreviewActive = true;
+      setCameraOwnership("SEAT_PREVIEW");
+
+      const startPos = camera.position.clone();
+      const endPos = new THREE.Vector3(
+        midSeat.previewCameraPosition[0],
+        midSeat.previewCameraPosition[1] + 0.55,
+        midSeat.previewCameraPosition[2]
+      );
+      const lookTarget = new THREE.Vector3(...midSeat.previewLookAt);
+
+      const startQuat = camera.quaternion.clone();
+      const targetMat = new THREE.Matrix4().lookAt(
+        endPos,
+        lookTarget,
+        new THREE.Vector3(0, 1, 0)
+      );
+      const endQuat = new THREE.Quaternion().setFromRotationMatrix(targetMat);
+      const endEuler = new THREE.Euler().setFromQuaternion(endQuat, "YXZ");
+
+      const dist = startPos.distanceTo(endPos);
+      const midPos = startPos
+        .clone()
+        .lerp(endPos, 0.5)
+        .add(new THREE.Vector3(0, dist > 25 ? 14 : 3.5, 0));
+
+      const state = { t: 0 };
+      tweenRef.current = gsap.to(state, {
+        t: 1,
+        duration: prefersReducedMotion ? 0.05 : 1.05,
+        ease: "power3.inOut",
+        onUpdate: () => {
+          const t = state.t;
+          const inv = 1 - t;
+          camera.position.set(
+            inv * inv * startPos.x + 2 * inv * t * midPos.x + t * t * endPos.x,
+            inv * inv * startPos.y + 2 * inv * t * midPos.y + t * t * endPos.y,
+            inv * inv * startPos.z + 2 * inv * t * midPos.z + t * t * endPos.z
+          );
+          camera.quaternion.slerpQuaternions(startQuat, endQuat, t);
+        },
+        onComplete: () => {
+          tweenRef.current = null;
+          lookAnchorRef.current.copy(endPos);
+          lookBaseEulerRef.current = { yaw: endEuler.y, pitch: endEuler.x };
+          lookTargetOffsetRef.current = { yaw: 0, pitch: 0 };
+          lookCurrentOffsetRef.current = { yaw: 0, pitch: 0 };
+          camera.position.copy(endPos);
+          camera.quaternion.copy(endQuat);
+          setCameraOwnership("USER_LOOK_AROUND");
+        },
+      });
+      return;
+    }
+
+    if (prevStandId) {
+      killActiveTween();
+      scrollTimelineState.isSeatPreviewActive = false;
+      const startPos = camera.position.clone();
+      const endPos = new THREE.Vector3(...scrollTimelineState.cameraPos);
+      const endTarget = new THREE.Vector3(...scrollTimelineState.cameraTarget);
+      const startQuat = camera.quaternion.clone();
+      const targetMat = new THREE.Matrix4().lookAt(
+        endPos,
+        endTarget,
+        new THREE.Vector3(0, 1, 0)
+      );
+      const endQuat = new THREE.Quaternion().setFromRotationMatrix(targetMat);
+      const midPos = startPos
+        .clone()
+        .lerp(endPos, 0.5)
+        .add(new THREE.Vector3(0, 16, 0));
+
+      const state = { t: 0 };
+      tweenRef.current = gsap.to(state, {
+        t: 1,
+        duration: prefersReducedMotion ? 0.05 : 0.9,
+        ease: "power3.inOut",
+        onUpdate: () => {
+          const t = state.t;
+          const inv = 1 - t;
+          camera.position.set(
+            inv * inv * startPos.x + 2 * inv * t * midPos.x + t * t * endPos.x,
+            inv * inv * startPos.y + 2 * inv * t * midPos.y + t * t * endPos.y,
+            inv * inv * startPos.z + 2 * inv * t * midPos.z + t * t * endPos.z
+          );
+          camera.quaternion.slerpQuaternions(startQuat, endQuat, t);
+        },
+        onComplete: () => {
+          tweenRef.current = null;
+          setCameraOwnership("CINEMATIC_SCROLL");
+        },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [standExploreSectionId]);
+
+  // Initialize OrbitControls pose when interactive matrix begins
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (previewSeatId) return;
 
     if (isMatrixInteractive && controls) {
       if (!initializedMatrixRef.current) {
@@ -142,26 +418,24 @@ export function CameraController({
         controls.update();
         initializedMatrixRef.current = true;
       }
-    } else {
+    } else if (!isMatrixInteractive) {
       initializedMatrixRef.current = false;
-      if (tweenRef.current) {
-        tweenRef.current.kill();
-        tweenRef.current = null;
-      }
+      killActiveTween();
     }
-  }, [camera, framing, isMatrixInteractive, previewSeatId, seatMap]);
+  }, [camera, framing, isMatrixInteractive, previewSeatId]);
 
-  // Smooth GSAP section zoom (Level 1 <-> Level 2)
+  // Section-level zoom transition
   useEffect(() => {
     if (!isMatrixInteractive || previewSeatId) return;
     if (focusedSectionId === lastFocusedSectionRef.current) return;
     lastFocusedSectionRef.current = focusedSectionId;
 
     if (!focusedSectionId) {
-      animateCameraTo(
+      animateOrbitCameraTo(
         framing.matrixView.position,
         framing.matrixView.target,
-        0.7
+        0.7,
+        "MATRIX_OVERVIEW"
       );
       return;
     }
@@ -169,26 +443,32 @@ export function CameraController({
     const sec = sectionMap.get(focusedSectionId);
     if (!sec) return;
     const secSeats = seatsBySection.get(focusedSectionId) ?? [];
-    const targetPose = calculateSectionFocusFraming(sec, secSeats, 50, aspect);
-    animateCameraTo(targetPose.position, targetPose.target, 0.78);
+    const targetPose = calculateSectionFocusFraming(sec, secSeats, 52, aspect);
+    animateOrbitCameraTo(
+      targetPose.position,
+      targetPose.target,
+      0.78,
+      "SECTION_FOCUS"
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aspect, focusedSectionId, isMatrixInteractive, previewSeatId]);
 
-  // Reset View button
+  // Reset Matrix View button
   useEffect(() => {
     if (resetViewNonce === lastResetRef.current) return;
     lastResetRef.current = resetViewNonce;
     if (!isMatrixInteractive || previewSeatId) return;
     lastFocusedSectionRef.current = null;
-    animateCameraTo(
+    animateOrbitCameraTo(
       framing.matrixView.position,
       framing.matrixView.target,
-      0.65
+      0.65,
+      "MATRIX_OVERVIEW"
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetViewNonce]);
 
-  // Zoom In / Zoom Out toolbar buttons
+  // Toolbar Zoom In / Zoom Out
   useEffect(() => {
     if (!zoomNonce || zoomNonce.id === lastZoomIdRef.current) return;
     lastZoomIdRef.current = zoomNonce.id;
@@ -204,17 +484,16 @@ export function CameraController({
     offset.setLength(nextLen);
     const nextPos = controls.target.clone().add(offset);
     nextPos.y = Math.max(8, nextPos.y);
-    animateCameraTo(
+    animateOrbitCameraTo(
       [nextPos.x, nextPos.y, nextPos.z],
       [controls.target.x, controls.target.y, controls.target.z],
-      0.32
+      0.32,
+      focusedSectionId ? "SECTION_FOCUS" : "MATRIX_OVERVIEW"
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomNonce]);
 
-  // Seamless reverse-scroll handoff:
-  // If user wheels UP while at full-map zoom-out (and not focused inside a section),
-  // hand scroll ownership back to the page so reverse scrolling reverses the stadium cutaway.
+  // Reverse-scroll handoff when wheeling UP from zoomed-out full map
   useEffect(() => {
     if (!isMatrixInteractive || previewSeatId) return;
     const dom = gl.domElement;
@@ -225,7 +504,6 @@ export function CameraController({
       if (!controls) return;
       const dist = camera.position.distanceTo(controls.target);
       if (dist >= framing.matrixView.distance * 0.92) {
-        // Let page scroll reverse smoothly instead of trapping the user
         e.stopPropagation();
         window.scrollBy({ top: e.deltaY * 1.2, behavior: "auto" });
       }
@@ -246,19 +524,76 @@ export function CameraController({
 
   const targetVec = useRef(new THREE.Vector3());
 
-  // Authoritative single camera owner frame loop
-  useFrame(() => {
-    if (cameraOwnership === "SCROLL_CONTROLLED") {
+  useFrame((_, delta) => {
+    if (cameraOwnership === "CINEMATIC_SCROLL") {
       const [px, py, pz] = scrollTimelineState.cameraPos;
       const [tx, ty, tz] = scrollTimelineState.cameraTarget;
-      camera.position.set(px, py, pz);
-      targetVec.current.set(tx, ty, tz);
-      camera.lookAt(targetVec.current);
+      if (
+        Number.isFinite(px) &&
+        Number.isFinite(py) &&
+        Number.isFinite(pz) &&
+        Number.isFinite(tx) &&
+        Number.isFinite(ty) &&
+        Number.isFinite(tz)
+      ) {
+        const parallaxWeight =
+          prefersReducedMotion || scrollTimelineState.progress > 0.72
+            ? 0
+            : 1 - scrollTimelineState.progress / 0.72;
+        const damp = Math.min(1, delta * 4.2);
+        cursorSmoothRef.current.x = THREE.MathUtils.lerp(
+          cursorSmoothRef.current.x,
+          cursorTargetRef.current.x * parallaxWeight,
+          damp
+        );
+        cursorSmoothRef.current.y = THREE.MathUtils.lerp(
+          cursorSmoothRef.current.y,
+          cursorTargetRef.current.y * parallaxWeight,
+          damp
+        );
+
+        camera.position.set(
+          px + cursorSmoothRef.current.x * 5.2,
+          py - cursorSmoothRef.current.y * 2.1,
+          pz
+        );
+        targetVec.current.set(tx, ty, tz);
+        camera.lookAt(targetVec.current);
+      }
+      return;
+    }
+
+    if (cameraOwnership === "USER_LOOK_AROUND") {
+      const damp = prefersReducedMotion ? 1 : Math.min(1, delta * 12);
+      lookCurrentOffsetRef.current.yaw = THREE.MathUtils.lerp(
+        lookCurrentOffsetRef.current.yaw,
+        lookTargetOffsetRef.current.yaw,
+        damp
+      );
+      lookCurrentOffsetRef.current.pitch = THREE.MathUtils.lerp(
+        lookCurrentOffsetRef.current.pitch,
+        lookTargetOffsetRef.current.pitch,
+        damp
+      );
+
+      camera.position.copy(lookAnchorRef.current);
+      camera.quaternion.setFromEuler(
+        new THREE.Euler(
+          lookBaseEulerRef.current.pitch + lookCurrentOffsetRef.current.pitch,
+          lookBaseEulerRef.current.yaw + lookCurrentOffsetRef.current.yaw,
+          0,
+          "YXZ"
+        )
+      );
       return;
     }
 
     const controls = controlsRef.current;
-    if (controls && cameraOwnership === "USER_CONTROLLED") {
+    if (
+      controls &&
+      (cameraOwnership === "MATRIX_OVERVIEW" ||
+        cameraOwnership === "SECTION_FOCUS")
+    ) {
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, -48, 48);
       controls.target.z = THREE.MathUtils.clamp(controls.target.z, -54, 54);
       controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0, 24);
@@ -266,7 +601,7 @@ export function CameraController({
     }
   });
 
-  if (!isMatrixInteractive && !previewSeatId) {
+  if (!isMatrixInteractive || previewSeatId || standExploreSectionId) {
     return null;
   }
 
@@ -275,20 +610,18 @@ export function CameraController({
       ref={controlsRef}
       makeDefault
       enabled={
-        cameraOwnership === "USER_CONTROLLED" ||
-        cameraOwnership === "SEAT_PREVIEW"
+        cameraOwnership === "MATRIX_OVERVIEW" ||
+        cameraOwnership === "SECTION_FOCUS"
       }
       enableDamping
       dampingFactor={0.08}
-      enableZoom={!previewSeatId}
-      enablePan={!previewSeatId}
-      minDistance={previewSeatId ? 0.2 : 12}
-      maxDistance={
-        previewSeatId ? 0.35 : Math.max(260, framing.matrixView.distance * 1.45)
-      }
-      minPolarAngle={previewSeatId ? 0.65 : 0.08}
-      maxPolarAngle={previewSeatId ? Math.PI * 0.62 : Math.PI * 0.42}
-      rotateSpeed={previewSeatId ? -0.45 : 0.65}
+      enableZoom
+      enablePan
+      minDistance={12}
+      maxDistance={Math.max(260, framing.matrixView.distance * 1.45)}
+      minPolarAngle={0.08}
+      maxPolarAngle={Math.PI * 0.42}
+      rotateSpeed={0.65}
     />
   );
 }

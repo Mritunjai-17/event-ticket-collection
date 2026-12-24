@@ -8,6 +8,7 @@ interface PaymentPlaceholderProps {
   onClose: () => void;
   eventTitle: string;
   totalFormatted: string;
+  onSaveDemoPass?: () => void;
 }
 
 export function PaymentPlaceholder({
@@ -15,6 +16,7 @@ export function PaymentPlaceholder({
   onClose,
   eventTitle,
   totalFormatted,
+  onSaveDemoPass,
 }: PaymentPlaceholderProps) {
   return (
     <AnimatePresence>
@@ -59,14 +61,23 @@ export function PaymentPlaceholder({
               </p>
             </div>
 
-            <div className="mt-6 flex justify-end">
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="bg-[#191919] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#E85336]"
+                className="border border-[#DEDDD7] bg-[#FFFFFF] px-4 py-2.5 text-[14px] font-semibold text-[#191919] hover:border-[#191919]"
               >
                 Close notice
               </button>
+              {onSaveDemoPass && (
+                <button
+                  type="button"
+                  onClick={onSaveDemoPass}
+                  className="bg-[#E85336] px-5 py-2.5 text-[14px] font-semibold text-white hover:bg-[#d3462b]"
+                >
+                  Save Demo Pass
+                </button>
+              )}
             </div>
           </motion.div>
         </motion.div>

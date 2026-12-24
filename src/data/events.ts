@@ -9,7 +9,7 @@ export const EVENTS: EventItem[] = [
     category: "Music",
     description:
       "Electronic visionary NOVA brings the Afterlight World Tour to Horizon Dome with a custom 25-meter central monolith, extended catwalk performance deck, and synchronized spatial lighting across the entire bowl.",
-    artwork: "/images/events/nova-afterlight.png",
+    artwork: "/images/events/nova-afterlight.jpg",
     venueId: "venue-concert-arena",
     venueName: "Horizon Dome",
     city: "Bengaluru",
@@ -36,7 +36,7 @@ export const EVENTS: EventItem[] = [
     category: "Sports",
     description:
       "Two undefeated clubs clash in the Apex Continental Finals under Sovereign Stadium's championship floodlights. Enjoy unobstructed 360-degree pitch sightlines from pitchside VIP boxes to panoramic upper tiers.",
-    artwork: "/images/events/apex-finals.png",
+    artwork: "/images/events/apex-finals.jpg",
     venueId: "venue-sports-stadium",
     venueName: "Sovereign Stadium",
     city: "Mumbai",
@@ -62,7 +62,7 @@ export const EVENTS: EventItem[] = [
     category: "Festivals",
     description:
       "Four curated live electronic and indie sets converge on a sunset-inspired arena stage, featuring live generative visualizers, dual floor pits, and elevated horizon seating.",
-    artwork: "/images/events/solaris-festival.png",
+    artwork: "/images/events/solaris-festival.jpg",
     venueId: "venue-concert-arena",
     venueName: "Horizon Dome",
     city: "Goa",
@@ -88,7 +88,7 @@ export const EVENTS: EventItem[] = [
     category: "Comedy",
     description:
       "An all-new 90-minute comedy special recorded live inside Lyric Grand Hall. Intimate orchestra rows and tiered balcony sightlines ensure crystal-clear acoustics from every seat.",
-    artwork: "/images/events/kiran-comedy.png",
+    artwork: "/images/events/kiran-comedy.jpg",
     venueId: "venue-live-theater",
     venueName: "Lyric Grand Hall",
     city: "New Delhi",
@@ -114,7 +114,7 @@ export const EVENTS: EventItem[] = [
     category: "Live shows",
     description:
       "A rare fusion of orchestral film scores and analog modular synthesis performed in-the-front inside Lyric Grand Hall's acoustically tuned amphitheater.",
-    artwork: "/images/events/pulse-symphony.png",
+    artwork: "/images/events/pulse-symphony.jpg",
     venueId: "venue-live-theater",
     venueName: "Lyric Grand Hall",
     city: "Hyderabad",
@@ -140,7 +140,7 @@ export const EVENTS: EventItem[] = [
     category: "Special events",
     description:
       "Five championship bouts under dramatic overhead stadium spotlights at Sovereign Stadium, engineered for clear 360-degree sightlines into the center arena floor.",
-    artwork: "/images/events/eclipse-fight.png",
+    artwork: "/images/events/eclipse-fight.jpg",
     venueId: "venue-sports-stadium",
     venueName: "Sovereign Stadium",
     city: "Pune",

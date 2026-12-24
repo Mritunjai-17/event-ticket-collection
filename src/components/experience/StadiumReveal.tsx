@@ -21,7 +21,7 @@ export function StadiumReveal({
   const showIntro = experienceState === "VENUE_OVERVIEW";
   const showExplore =
     experienceState === "VENUE_APPROACH" ||
-    experienceState === "ARCHITECTURAL_CUTAWAY";
+    experienceState === "ENTER_STADIUM";
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center px-4 sm:bottom-8">
@@ -62,8 +62,8 @@ export function StadiumReveal({
           >
             <span>
               {experienceState === "VENUE_APPROACH"
-                ? "Approaching stadium seating tiers"
-                : "Architectural cutaway — revealing interior bowl"}
+                ? "Approaching illuminated stadium exterior"
+                : "Entering stadium interior — live stage & audience"}
             </span>
             <button
               type="button"

@@ -17,9 +17,9 @@ interface InstancedSeatsProps {
   categories: ShowTicketCategory[];
 }
 
-const NATURAL_CHARCOAL = new THREE.Color("#565d6c");
-const NATURAL_NAVY = new THREE.Color("#485164");
-const NATURAL_VIP = new THREE.Color("#685e4e");
+const NATURAL_CHARCOAL = new THREE.Color("#4f5666");
+const NATURAL_NAVY = new THREE.Color("#424a5d");
+const NATURAL_VIP = new THREE.Color("#665c4c");
 const DIM_COLOR = new THREE.Color("#2b2e37");
 const WHITE_COLOR = new THREE.Color("#FFFFFF");
 const SELECTED_COLOR = new THREE.Color("#E85336");
@@ -30,6 +30,7 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
   const frameRef = useRef<THREE.InstancedMesh>(null);
   const upholsteryMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const lastMatrixMixRef = useRef(-1);
+  const lastPreviewActiveRef = useRef(false);
   const lastHoverIndexRef = useRef<number | null>(null);
   const pointerDownRef = useRef({ x: 0, y: 0 });
 
@@ -42,6 +43,7 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
 
   const focusedSectionId = useExperienceStore((s) => s.focusedSectionId);
   const focusSection = useExperienceStore((s) => s.focusSection);
+  const setInspectedSeat = useExperienceStore((s) => s.setInspectedSeat);
   const hoveredSeatId = useExperienceStore((s) => s.hoveredSeatId);
   const isMatrixInteractive = useExperienceStore((s) => s.isMatrixInteractive);
   const previewSeatId = useExperienceStore((s) => s.previewSeatId);
@@ -112,7 +114,7 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seats, graphicsQuality]);
 
-  const applySeatColors = (mixFactor: number) => {
+  const applySeatColors = (mixFactor: number, isPreview: boolean) => {
     const mesh = upholsteryRef.current;
     if (!mesh || !mesh.instanceColor) return;
 
@@ -141,21 +143,26 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
 
       const activeSec = focusedSectionId ?? sectionFilter;
       const filteredOut =
-        (categoryFilter && seat.category !== categoryFilter) ||
-        (maxPriceFilter !== null && seat.price > maxPriceFilter) ||
-        (activeSec && seat.sectionId !== activeSec);
+        !isPreview &&
+        ((categoryFilter && seat.category !== categoryFilter) ||
+          (maxPriceFilter !== null && seat.price > maxPriceFilter) ||
+          (activeSec && seat.sectionId !== activeSec));
 
       if (filteredOut && !isSelected) {
         matrixCol.lerp(DIM_COLOR, 0.72);
       }
 
-      if (isSelected) {
+      if (isPreview) {
+        // Realistic upholstery in Seat Preview with subtle accent on user's selected seats
+        finalCol.copy(naturalCol);
+        if (isSelected) finalCol.lerp(SELECTED_COLOR, 0.55);
+      } else if (isSelected) {
         finalCol.copy(SELECTED_COLOR);
       } else {
         finalCol.lerpColors(naturalCol, matrixCol, mixFactor);
       }
 
-      if (isHovered && !isUnavailable && mixFactor > 0.45) {
+      if (!isPreview && isHovered && !isUnavailable && mixFactor > 0.45) {
         finalCol.lerp(WHITE_COLOR, 0.55);
       }
 
@@ -166,11 +173,11 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
   };
 
   useEffect(() => {
-    const mix = scrollTimelineState.isSeatPreviewActive
-      ? 0.08
-      : scrollTimelineState.matrixMix;
-    applySeatColors(mix);
+    const isPreview = Boolean(previewSeatId);
+    const mix = isPreview ? 0 : scrollTimelineState.matrixMix;
+    applySeatColors(mix, isPreview);
     lastMatrixMixRef.current = mix;
+    lastPreviewActiveRef.current = isPreview;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     seats,
@@ -180,18 +187,21 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
     maxPriceFilter,
     sectionFilter,
     focusedSectionId,
+    previewSeatId,
     categoryColorMap,
   ]);
 
   useFrame(() => {
-    const targetMix = scrollTimelineState.isSeatPreviewActive
-      ? 0.08
-      : scrollTimelineState.matrixMix;
-    if (Math.abs(targetMix - lastMatrixMixRef.current) > 0.015) {
-      applySeatColors(targetMix);
-      // Enlarge seat markers cleanly in matrix view so every seat stays legible
+    const isPreview = scrollTimelineState.isSeatPreviewActive;
+    const targetMix = isPreview ? 0 : scrollTimelineState.matrixMix;
+    if (
+      Math.abs(targetMix - lastMatrixMixRef.current) > 0.015 ||
+      isPreview !== lastPreviewActiveRef.current
+    ) {
+      applySeatColors(targetMix, isPreview);
       applyInstanceTransforms(1.16 + targetMix * 0.36);
       lastMatrixMixRef.current = targetMix;
+      lastPreviewActiveRef.current = isPreview;
     }
   });
 
@@ -210,8 +220,6 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
     if (!seat) return;
 
     setHoveredSection(seat.sectionId);
-    // Level 2: Show individual seat tooltip when a section is focused;
-    // Level 1: Show section tooltip so users click a section to zoom in first
     if (focusedSectionId) {
       setHoveredSeat(seat.id);
       document.body.style.cursor =
@@ -242,15 +250,13 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
     const seat = seats[e.instanceId];
     if (!seat) return;
 
-    // Two-level navigation:
-    // If no section is focused yet (or clicking a seat in another section),
-    // smoothly zoom into that section first; once inside, select individual seats!
     if (!focusedSectionId || focusedSectionId !== seat.sectionId) {
       focusSection(seat.sectionId);
       setSectionFilter(seat.sectionId);
       return;
     }
 
+    setInspectedSeat(seat.id);
     toggleSeatSelection(seat);
   };
 
@@ -270,7 +276,7 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
           ref={upholsteryMatRef}
           bumpMap={textures?.fabricBump ?? null}
           bumpScale={0.012}
-          roughness={0.7}
+          roughness={0.72}
           metalness={0.06}
         />
       </instancedMesh>

@@ -16,7 +16,7 @@ export function FieldConfiguration({ venue, theme }: FieldConfigurationProps) {
   const fieldL = 68;
 
   return (
-    <group name="venue-sports-field">
+    <group name="fieldGroup">
       {/* Playing Pitch / Court Surface */}
       <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[fieldW, fieldL]} />
@@ -29,33 +29,33 @@ export function FieldConfiguration({ venue, theme }: FieldConfigurationProps) {
 
       {/* Outer Touchlines */}
       <mesh position={[0, 0.06, -fieldL * 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[fieldW, 0.25]} />
+        <planeGeometry args={[fieldW, 0.26]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
       <mesh position={[0, 0.06, fieldL * 0.5]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[fieldW, 0.25]} />
+        <planeGeometry args={[fieldW, 0.26]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
       <mesh position={[-fieldW * 0.5, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.25, fieldL]} />
+        <planeGeometry args={[0.26, fieldL]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
       <mesh position={[fieldW * 0.5, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.25, fieldL]} />
+        <planeGeometry args={[0.26, fieldL]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
 
       {/* Halfway Line & Center Circle */}
       <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[fieldW, 0.22]} />
+        <planeGeometry args={[fieldW, 0.24]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
       <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[6.8, 7.05, 40]} />
+        <ringGeometry args={[6.8, 7.08, 40]} />
         <meshBasicMaterial color={lineColor} />
       </mesh>
 
-      {/* Goal / End Boxes */}
+      {/* Goal / End Boxes & Perimeter Advertising LEDs */}
       {[-1, 1].map((dir) => (
         <group key={dir} position={[0, 0, dir * (fieldL * 0.5 - 6)]}>
           <mesh position={[0, 0.06, -dir * 6]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -67,7 +67,7 @@ export function FieldConfiguration({ venue, theme }: FieldConfigurationProps) {
             <meshStandardMaterial
               color={theme.primary}
               emissive={theme.primary}
-              emissiveIntensity={0.25}
+              emissiveIntensity={0.3}
               roughness={0.4}
               metalness={0.6}
             />

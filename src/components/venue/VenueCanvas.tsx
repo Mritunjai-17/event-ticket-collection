@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Component, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import * as THREE from "three";
 import { CameraController } from "@/components/experience/CameraController";
@@ -19,6 +19,26 @@ interface VenueCanvasProps {
   sections: GeneratedSectionSummary[];
   categories: ShowTicketCategory[];
   onFallbackRequested: () => void;
+}
+
+class CanvasErrorBoundary extends Component<
+  { children: ReactNode; onError: () => void },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
 }
 
 function checkWebGLAvailable(): boolean {
@@ -43,6 +63,8 @@ export function VenueCanvas({
   onFallbackRequested,
 }: VenueCanvasProps) {
   const [supported, setSupported] = useState(true);
+  const [contextLost, setContextLost] = useState(false);
+  const [glElement, setGlElement] = useState<HTMLCanvasElement | null>(null);
   const graphicsQuality = useExperienceStore((s) => s.graphicsQuality);
   const setVenueReady = useExperienceStore((s) => s.setVenueReady);
 
@@ -51,7 +73,7 @@ export function VenueCanvas({
       typeof window !== "undefined"
         ? window.innerWidth / Math.max(1, window.innerHeight)
         : 16 / 10;
-    return calculateVenueFraming(venue, 50, aspect);
+    return calculateVenueFraming(venue, 52, aspect);
   }, [venue]);
 
   useEffect(() => {
@@ -62,6 +84,23 @@ export function VenueCanvas({
       setVenueReady(true);
     }
   }, [onFallbackRequested, setVenueReady]);
+
+  useEffect(() => {
+    if (!glElement) return;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onRestored = () => {
+      setContextLost(false);
+    };
+    glElement.addEventListener("webglcontextlost", onLost);
+    glElement.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      glElement.removeEventListener("webglcontextlost", onLost);
+      glElement.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, [glElement]);
 
   if (!supported) {
     return null;
@@ -75,39 +114,65 @@ export function VenueCanvas({
         : [1, 1];
 
   return (
-    <div className="h-full w-full bg-[#15171D]">
-      <Canvas
-        dpr={dpr}
-        shadows={graphicsQuality === "HIGH"}
-        camera={{
-          fov: 50,
-          near: initialFraming.near,
-          far: initialFraming.far,
-          position: initialFraming.overview.position,
-        }}
-        gl={{
-          antialias: graphicsQuality !== "LOW",
-          powerPreference: "high-performance",
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.08,
-        }}
-        onCreated={() => {
-          requestAnimationFrame(() => setVenueReady(true));
-        }}
-      >
-        <color attach="background" args={["#15171D"]} />
-        <fog attach="fog" args={["#15171D", 280, 620]} />
+    <div className="relative h-full w-full bg-[#080A0F]">
+      <CanvasErrorBoundary onError={onFallbackRequested}>
+        <Canvas
+          dpr={dpr}
+          shadows={
+            graphicsQuality === "HIGH"
+              ? { type: THREE.PCFShadowMap }
+              : false
+          }
+          camera={{
+            fov: 52,
+            near: initialFraming.near,
+            far: initialFraming.far,
+            position: initialFraming.overview.position,
+          }}
+          gl={{
+            antialias: graphicsQuality !== "LOW",
+            powerPreference: "high-performance",
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.12,
+          }}
+          onCreated={({ gl }) => {
+            setGlElement(gl.domElement);
+            requestAnimationFrame(() => setVenueReady(true));
+          }}
+        >
+          <color attach="background" args={["#080A0F"]} />
+          <fog attach="fog" args={["#080A0F", 280, 680]} />
 
-        <CameraController venue={venue} seats={seats} sections={sections} />
-        <VenueEngine
-          venue={venue}
-          theme={theme}
-          seats={seats}
-          sections={sections}
-          categories={categories}
-          quality={graphicsQuality}
-        />
-      </Canvas>
+          <CameraController venue={venue} seats={seats} sections={sections} />
+          <VenueEngine
+            venue={venue}
+            theme={theme}
+            seats={seats}
+            sections={sections}
+            categories={categories}
+            quality={graphicsQuality}
+          />
+        </Canvas>
+      </CanvasErrorBoundary>
+
+      {contextLost && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-[#080A0F]/95 px-6 text-center text-[#F5F4EF]">
+          <p className="font-display text-lg font-bold">
+            3D WebGL context paused
+          </p>
+          <p className="max-w-md text-[13px] text-[#B5B7BF]">
+            Hardware graphics reset briefly. Switch to the interactive 2D seat
+            map or continue in a moment.
+          </p>
+          <button
+            type="button"
+            onClick={onFallbackRequested}
+            className="bg-[#E85336] px-4 py-2 text-[13px] font-semibold text-white"
+          >
+            Open 2D Seat Map
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { ShowTicketCategory } from "@/types/show";
 import type { VenueConfiguration } from "@/types/venue";
 import { FieldConfiguration } from "./FieldConfiguration";
 import { InstancedSeats } from "./InstancedSeats";
+import { LiveAudience } from "./LiveAudience";
 import { SeatingTiers } from "./SeatingTiers";
 import { StadiumGeometry } from "./StadiumGeometry";
 import { StageConfiguration } from "./StageConfiguration";
@@ -39,6 +40,7 @@ export function VenueEngine({
         categories={categories}
       />
       <InstancedSeats seats={seats} categories={categories} />
+      <LiveAudience venue={venue} sections={sections} theme={theme} />
       <StageConfiguration venue={venue} theme={theme} />
       <FieldConfiguration venue={venue} theme={theme} />
     </group>

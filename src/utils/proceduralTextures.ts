@@ -8,6 +8,8 @@ interface TextureBundle {
   floorRoughness: THREE.CanvasTexture;
   fabricBump: THREE.CanvasTexture;
   stageDeckMap: THREE.CanvasTexture;
+  facadeWindowMap: THREE.CanvasTexture;
+  facadeWindowEmissive: THREE.CanvasTexture;
 }
 
 let cachedTextures: TextureBundle | null = null;
@@ -121,6 +123,53 @@ export function getArenaTextures(): TextureBundle | null {
     }
   }
 
+  // Illuminated multi-story concourse curtain-wall glazing texture
+  const facadeCanvas = document.createElement("canvas");
+  facadeCanvas.width = 512;
+  facadeCanvas.height = 256;
+  const fgCtx = facadeCanvas.getContext("2d");
+
+  const facadeEmissiveCanvas = document.createElement("canvas");
+  facadeEmissiveCanvas.width = 512;
+  facadeEmissiveCanvas.height = 256;
+  const feCtx = facadeEmissiveCanvas.getContext("2d");
+
+  if (fgCtx && feCtx) {
+    fgCtx.fillStyle = "#1c2029";
+    fgCtx.fillRect(0, 0, 512, 256);
+    feCtx.fillStyle = "#000000";
+    feCtx.fillRect(0, 0, 512, 256);
+
+    const rngF = createSeededRandom(409);
+    const cols = 16;
+    const rows = 4;
+    const cw = 512 / cols;
+    const rh = 256 / rows;
+
+    for (let r = 0; r < rows; r += 1) {
+      // Dark concrete floor slab spandrels between concourse galleries
+      fgCtx.fillStyle = "#2b303c";
+      fgCtx.fillRect(0, r * rh, 512, 12);
+
+      for (let c = 0; c < cols; c += 1) {
+        const lit = rngF() > 0.22;
+        const warmShift = rngF();
+        fgCtx.fillStyle = lit ? "#473b2c" : "#141821";
+        fgCtx.fillRect(c * cw + 4, r * rh + 14, cw - 8, rh - 18);
+
+        if (lit) {
+          feCtx.fillStyle =
+            warmShift > 0.72
+              ? "rgba(255, 224, 178, 0.85)"
+              : warmShift > 0.25
+                ? "rgba(240, 194, 132, 0.72)"
+                : "rgba(148, 176, 232, 0.45)";
+          feCtx.fillRect(c * cw + 5, r * rh + 15, cw - 10, rh - 20);
+        }
+      }
+    }
+  }
+
   cachedTextures = {
     concreteMap: toRepeatTexture(concreteBase, 6, 6, true),
     concreteBump: toRepeatTexture(concreteBumpCanvas, 6, 6, false),
@@ -128,6 +177,8 @@ export function getArenaTextures(): TextureBundle | null {
     floorRoughness: toRepeatTexture(floorRoughCanvas, 12, 12, false),
     fabricBump: toRepeatTexture(fabricCanvas, 4, 4, false),
     stageDeckMap: toRepeatTexture(stageDeckCanvas, 8, 4, true),
+    facadeWindowMap: toRepeatTexture(facadeCanvas, 10, 1, true),
+    facadeWindowEmissive: toRepeatTexture(facadeEmissiveCanvas, 10, 1, true),
   };
 
   return cachedTextures;
@@ -144,25 +195,25 @@ export function getSectionSignTexture(
 
   const canvas = document.createElement("canvas");
   canvas.width = 256;
-  canvas.height = 96;
+  canvas.height = 104;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    ctx.fillStyle = "#191B1E";
-    ctx.fillRect(0, 0, 256, 96);
+    ctx.fillStyle = "rgba(16, 18, 24, 0.92)";
+    ctx.fillRect(0, 0, 256, 104);
 
-    ctx.strokeStyle = "rgba(215, 195, 160, 0.45)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.26)";
     ctx.lineWidth = 3;
-    ctx.strokeRect(4, 4, 248, 88);
+    ctx.strokeRect(4, 4, 248, 96);
 
-    ctx.fillStyle = "#D7C3A0";
-    ctx.font = "700 40px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#F5F4EF";
+    ctx.font = "700 44px Inter, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(code, 128, 38);
+    ctx.fillText(code, 128, 42);
 
-    ctx.fillStyle = "#A0A3A8";
-    ctx.font = "600 18px Inter, system-ui, sans-serif";
-    ctx.fillText(subLabel.toUpperCase(), 128, 72);
+    ctx.fillStyle = "#E85336";
+    ctx.font = "700 18px Inter, system-ui, sans-serif";
+    ctx.fillText(subLabel.toUpperCase(), 128, 78);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
