@@ -4,20 +4,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
-import { formatINR } from "@/data/ticketCategories";
+import {
+  formatINR,
+  resolveShowTicketCategories,
+} from "@/data/ticketCategories";
 import { VENUE_CONFIGS } from "@/data/venues";
 import { useBookingStore } from "@/store/bookingStore";
 import type { EventItem } from "@/types/event";
 import type { ShowItem } from "@/types/show";
+import type { VenueConfiguration } from "@/types/venue";
 
 interface EventDetailsExperienceProps {
   event: EventItem;
   shows: ShowItem[];
+  venue?: VenueConfiguration | null;
 }
 
 export function EventDetailsExperience({
   event,
   shows,
+  venue = null,
 }: EventDetailsExperienceProps) {
   const router = useRouter();
   const selectEventAndShow = useBookingStore((s) => s.selectEventAndShow);
@@ -73,13 +79,13 @@ export function EventDetailsExperience({
   );
 
   const activeShow = shows.find((s) => s.id === selectedShowId) ?? null;
-  const venueConfig = activeShow
-    ? VENUE_CONFIGS[activeShow.venueConfigId]
-    : VENUE_CONFIGS[event.venueId];
+  const targetVenueId = activeShow?.venueConfigId ?? event.venueId;
+  const venueConfig =
+    venue && venue.id === targetVenueId ? venue : VENUE_CONFIGS[targetVenueId];
 
   const startingPrice = useMemo(() => {
     const refShow = activeShow ?? initialAvailableShow;
-    if (!refShow) return 799;
+    if (!refShow) return 1500;
     return Math.min(...refShow.ticketCategories.map((c) => c.price));
   }, [activeShow, initialAvailableShow]);
 
@@ -93,7 +99,7 @@ export function EventDetailsExperience({
 
   const handleExploreVenue = () => {
     if (!activeShow || activeShow.status === "SOLD_OUT") return;
-    selectEventAndShow(event.id, activeShow.id);
+    selectEventAndShow(event.id, activeShow.id, event);
     router.push(`/events/${event.slug}/book?show=${activeShow.id}`);
   };
 
@@ -313,25 +319,25 @@ export function EventDetailsExperience({
               </div>
 
               <div className="divide-y divide-[#DEDDD7] border-y border-[#DEDDD7]">
-                {(activeShow ?? initialAvailableShow)?.ticketCategories.map(
-                  (cat) => (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between py-3.5 text-[14px]"
-                    >
-                      <span className="flex items-center gap-2.5 font-medium text-[#191919]">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        {cat.label}
-                      </span>
-                      <span className="font-semibold text-[#191919] tabular-nums">
-                        {formatINR(cat.price)}
-                      </span>
-                    </div>
-                  )
-                )}
+                {resolveShowTicketCategories(
+                  (activeShow ?? initialAvailableShow)?.ticketCategories
+                ).map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between py-3.5 text-[14px]"
+                  >
+                    <span className="flex items-center gap-2.5 font-medium text-[#191919]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: cat.color }}
+                      />
+                      {cat.label}
+                    </span>
+                    <span className="font-semibold text-[#191919] tabular-nums">
+                      {formatINR(cat.price)}
+                    </span>
+                  </div>
+                ))}
               </div>
 
               {!activeShow && (

@@ -2,7 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeft, X, ZoomIn, ZoomOut } from "lucide-react";
-import { PLATFORM_TOKENS, formatINR } from "@/data/ticketCategories";
+import {
+  DEFAULT_TICKET_CATEGORIES,
+  PLATFORM_TOKENS,
+  formatINR,
+} from "@/data/ticketCategories";
 import { useBookingStore } from "@/store/bookingStore";
 import type { GeneratedSectionSummary, SeatData } from "@/types/seat";
 import type { ShowTicketCategory } from "@/types/show";
@@ -214,7 +218,9 @@ export function AccessibleSeatMatrix2D({
               ? PLATFORM_TOKENS.selectedSeat
               : isUnavailable
                 ? PLATFORM_TOKENS.unavailableSeat
-                : categoryColorMap.get(seat.category) ?? "#3B82F6";
+                : categoryColorMap.get(seat.category) ??
+                  DEFAULT_TICKET_CATEGORIES[seat.category]?.color ??
+                  "#3B82F6";
 
             return (
               <circle

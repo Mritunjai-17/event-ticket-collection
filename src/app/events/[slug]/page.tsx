@@ -29,7 +29,11 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
     <div className="flex min-h-screen flex-col bg-[#F5F4EF]">
       <SiteNavbar />
       <main className="flex-1">
-        <EventDetailsExperience event={event} shows={shows} />
+        <EventDetailsExperience
+          event={event}
+          shows={shows}
+          venue={live?.venue ?? null}
+        />
       </main>
       <SiteFooter />
     </div>

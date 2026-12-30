@@ -4,9 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { getLowestPriceForEvent, getShowsForEvent } from "@/data/shows";
 import { formatINR } from "@/data/ticketCategories";
-import type { EventCategory, EventItem } from "@/types/event";
+import type { LiveEventWithSummary } from "@/lib/backendClient";
+import {
+  getEventFirstOpenShow,
+  getEventStartingPrice,
+} from "@/lib/eventHelpers";
+import type { EventCategory } from "@/types/event";
 import { HOMEPAGE_MEDIA_BY_EVENT_ID } from "./homepageMedia";
 
 const FILTER_TABS: Array<"All events" | EventCategory> = [
@@ -20,7 +24,7 @@ const FILTER_TABS: Array<"All events" | EventCategory> = [
 ];
 
 interface UpcomingCalendarProps {
-  events: EventItem[];
+  events: LiveEventWithSummary[];
   selectedCategory: "All events" | EventCategory;
   onSelectCategory: (tab: "All events" | EventCategory) => void;
 }
@@ -83,10 +87,8 @@ export function UpcomingCalendar({
         <AnimatePresence mode="popLayout">
           {events.map((event) => {
             const media = HOMEPAGE_MEDIA_BY_EVENT_ID[event.id];
-            const lowestPrice = getLowestPriceForEvent(event.id);
-            const shows = getShowsForEvent(event.id);
-            const firstOpenShow =
-              shows.find((s) => s.status !== "SOLD_OUT") ?? shows[0];
+            const lowestPrice = getEventStartingPrice(event);
+            const firstOpenShow = getEventFirstOpenShow(event);
 
             return (
               <motion.div

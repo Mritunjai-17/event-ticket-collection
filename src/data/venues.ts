@@ -56,9 +56,9 @@ const CONCERT_SECTIONS: VenueSectionTemplate[] = [
   {
     id: "SEC-VIP-L",
     code: "VIP-L",
-    name: "VIP Pit Left",
+    name: "VVIP Pit Left",
     tier: "FLOOR",
-    category: "VIP",
+    category: "VVIP",
     startAngle: 0,
     endAngle: 0,
     innerRadiusX: 0,
@@ -74,9 +74,9 @@ const CONCERT_SECTIONS: VenueSectionTemplate[] = [
   {
     id: "SEC-VIP-R",
     code: "VIP-R",
-    name: "VIP Pit Right",
+    name: "VVIP Pit Right",
     tier: "FLOOR",
-    category: "VIP",
+    category: "VVIP",
     startAngle: 0,
     endAngle: 0,
     innerRadiusX: 0,
@@ -92,9 +92,9 @@ const CONCERT_SECTIONS: VenueSectionTemplate[] = [
   {
     id: "SEC-FLR-C",
     code: "FLR-C",
-    name: "Floor Center",
+    name: "VIP Floor Center",
     tier: "FLOOR",
-    category: "PREMIUM",
+    category: "VIP",
     startAngle: 0,
     endAngle: 0,
     innerRadiusX: 0,
@@ -122,7 +122,14 @@ const CONCERT_SECTIONS: VenueSectionTemplate[] = [
       baseElevation: 2.4,
       rowRise: 0.62,
       rowDepth: 1.15,
-      categoryForIndex: (i) => (i >= 2 && i <= 4 ? "PREMIUM" : "STANDARD"),
+      categoryForIndex: (i) =>
+        i === 3
+          ? "GOLD"
+          : i === 2 || i === 4
+            ? "PREMIUM"
+            : i === 1 || i === 5
+              ? "SILVER"
+              : "STANDARD",
     },
     {
       tier: "UPPER",
@@ -159,11 +166,13 @@ const SPORTS_SECTIONS: VenueSectionTemplate[] = buildBowlSections([
     rowRise: 0.62,
     rowDepth: 1.15,
     categoryForIndex: (i) =>
-      i === 2 || i === 3 || i === 8 || i === 9
-        ? "VIP"
-        : i === 1 || i === 4 || i === 7 || i === 10
-          ? "PREMIUM"
-          : "STANDARD",
+      i === 2 || i === 8
+        ? "VVIP"
+        : i === 3 || i === 9
+          ? "VIP"
+          : i === 1 || i === 4 || i === 7 || i === 10
+            ? "GOLD"
+            : "PREMIUM",
   },
   {
     tier: "UPPER",
@@ -180,7 +189,11 @@ const SPORTS_SECTIONS: VenueSectionTemplate[] = buildBowlSections([
     rowRise: 0.8,
     rowDepth: 1.15,
     categoryForIndex: (i) =>
-      i === 2 || i === 3 || i === 8 || i === 9 ? "STANDARD" : "ECONOMY",
+      i === 2 || i === 3 || i === 8 || i === 9
+        ? "SILVER"
+        : i === 1 || i === 4 || i === 7 || i === 10
+          ? "STANDARD"
+          : "ECONOMY",
   },
 ]);
 
@@ -188,9 +201,9 @@ const LIVE_SHOW_SECTIONS: VenueSectionTemplate[] = [
   {
     id: "SEC-ORCH-C",
     code: "ORCH-C",
-    name: "Front Orchestra",
+    name: "Front Orchestra VVIP",
     tier: "FLOOR",
-    category: "VIP",
+    category: "VVIP",
     startAngle: 0,
     endAngle: 0,
     innerRadiusX: 0,
@@ -206,9 +219,9 @@ const LIVE_SHOW_SECTIONS: VenueSectionTemplate[] = [
   {
     id: "SEC-ORCH-R",
     code: "ORCH-R",
-    name: "Rear Orchestra",
+    name: "Rear Orchestra VIP",
     tier: "FLOOR",
-    category: "PREMIUM",
+    category: "VIP",
     startAngle: 0,
     endAngle: 0,
     innerRadiusX: 0,
@@ -236,7 +249,8 @@ const LIVE_SHOW_SECTIONS: VenueSectionTemplate[] = [
       baseElevation: 3.2,
       rowRise: 0.68,
       rowDepth: 1.15,
-      categoryForIndex: (i) => (i >= 1 && i <= 3 ? "PREMIUM" : "STANDARD"),
+      categoryForIndex: (i) =>
+        i === 2 ? "GOLD" : i === 1 || i === 3 ? "PREMIUM" : "SILVER",
     },
     {
       tier: "UPPER",
@@ -252,7 +266,7 @@ const LIVE_SHOW_SECTIONS: VenueSectionTemplate[] = [
       baseElevation: 10.6,
       rowRise: 0.85,
       rowDepth: 1.15,
-      categoryForIndex: () => "ECONOMY",
+      categoryForIndex: (i) => (i >= 2 && i <= 4 ? "STANDARD" : "ECONOMY"),
     },
   ]),
 ];

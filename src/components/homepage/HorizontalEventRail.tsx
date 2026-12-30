@@ -4,13 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { getLowestPriceForEvent, getShowsForEvent } from "@/data/shows";
 import { formatINR } from "@/data/ticketCategories";
-import type { EventItem } from "@/types/event";
+import type { LiveEventWithSummary } from "@/lib/backendClient";
+import {
+  getEventFirstOpenShow,
+  getEventStartingPrice,
+} from "@/lib/eventHelpers";
 import { HOMEPAGE_MEDIA_BY_EVENT_ID } from "./homepageMedia";
 
 interface HorizontalEventRailProps {
-  events: EventItem[];
+  events: LiveEventWithSummary[];
 }
 
 export function HorizontalEventRail({ events }: HorizontalEventRailProps) {
@@ -154,10 +157,8 @@ export function HorizontalEventRail({ events }: HorizontalEventRailProps) {
       >
         {events.map((event) => {
           const media = HOMEPAGE_MEDIA_BY_EVENT_ID[event.id];
-          const price = getLowestPriceForEvent(event.id);
-          const show =
-            getShowsForEvent(event.id).find((s) => s.status !== "SOLD_OUT") ??
-            getShowsForEvent(event.id)[0];
+          const price = getEventStartingPrice(event);
+          const show = getEventFirstOpenShow(event);
 
           return (
             <Link

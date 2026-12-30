@@ -3,15 +3,18 @@
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 import { EVENTS } from "@/data/events";
+import type { LiveEventWithSummary } from "@/lib/backendClient";
 import type { EventCategory } from "@/types/event";
 import { HOMEPAGE_CATEGORIES } from "./homepageMedia";
 
 interface CategoryShowcaseProps {
+  events?: LiveEventWithSummary[];
   activeCategory: "All events" | EventCategory;
   onSelectCategory: (category: EventCategory) => void;
 }
 
 export function CategoryShowcase({
+  events = EVENTS,
   activeCategory,
   onSelectCategory,
 }: CategoryShowcaseProps) {
@@ -41,7 +44,7 @@ export function CategoryShowcase({
 
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6 lg:gap-5">
           {HOMEPAGE_CATEGORIES.map((item) => {
-            const count = EVENTS.filter(
+            const count = events.filter(
               (e) => e.category === item.category
             ).length;
             const isSelected = activeCategory === item.category;

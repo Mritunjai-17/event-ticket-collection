@@ -1,8 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { EVENTS, getEventById } from "@/data/events";
-import { getLowestPriceForEvent, getShowsForEvent } from "@/data/shows";
+import { useEffect, useMemo, useState } from "react";
+import { EVENTS } from "@/data/events";
+import {
+  fetchLiveEvents,
+  type LiveEventWithSummary,
+} from "@/lib/backendClient";
+import {
+  getEventFirstOpenShow,
+  getEventStartingPrice,
+} from "@/lib/eventHelpers";
 import type { EventCategory } from "@/types/event";
 import { CategoryShowcase } from "./CategoryShowcase";
 import { CinematicHero, type HeroSlideData } from "./CinematicHero";
@@ -13,45 +20,65 @@ import { SignatureEditorialBand } from "./SignatureEditorialBand";
 import { SpatialBookingPromo } from "./SpatialBookingPromo";
 import { UpcomingCalendar } from "./UpcomingCalendar";
 
-export function HomeDiscoveryClient() {
+interface HomeDiscoveryClientProps {
+  initialEvents?: LiveEventWithSummary[];
+}
+
+export function HomeDiscoveryClient({
+  initialEvents,
+}: HomeDiscoveryClientProps) {
+  const [events, setEvents] = useState<LiveEventWithSummary[]>(
+    initialEvents && initialEvents.length > 0 ? initialEvents : EVENTS
+  );
   const [selectedCategory, setSelectedCategory] = useState<
     "All events" | EventCategory
   >("All events");
 
-  const heroSlides = useMemo<HeroSlideData[]>(() => {
-    return HERO_FEATURED_IDS.map((id) => getEventById(id))
-      .filter((e): e is NonNullable<typeof e> => Boolean(e))
-      .map((event) => {
-        const shows = getShowsForEvent(event.id);
-        const openShow =
-          shows.find((s) => s.status !== "SOLD_OUT") ?? shows[0];
-        return {
-          event,
-          startingPrice: getLowestPriceForEvent(event.id),
-          dateLabel: `${openShow?.dayLabel ?? "Upcoming"} · ${openShow?.startTime ?? "19:30 IST"}`,
-        };
-      });
+  useEffect(() => {
+    let cancelled = false;
+    fetchLiveEvents().then((live) => {
+      if (!cancelled && live && live.length > 0) {
+        setEvents(live);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const featuredEvent = EVENTS.find((e) => e.featured) ?? EVENTS[0];
-  const solarisEvent = getEventById("evt-solaris") ?? EVENTS[2] ?? EVENTS[0];
+  const heroSlides = useMemo<HeroSlideData[]>(() => {
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const prioritized = HERO_FEATURED_IDS.map((id) => byId.get(id)).filter(
+      (e): e is LiveEventWithSummary => Boolean(e)
+    );
+    const list = prioritized.length > 0 ? prioritized : events.slice(0, 4);
+    return list.map((event) => {
+      const openShow = getEventFirstOpenShow(event);
+      return {
+        event,
+        startingPrice: getEventStartingPrice(event),
+        dateLabel: `${openShow?.dayLabel ?? "Upcoming"} · ${openShow?.startTime ?? "19:30 IST"}`,
+      };
+    });
+  }, [events]);
+
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
+  const featuredEvent = events.find((e) => e.featured) ?? events[0];
+  const solarisEvent = byId.get("evt-solaris") ?? events[2] ?? events[0];
   const secondaryPair = useMemo(
     () =>
-      [getEventById("evt-kiran"), getEventById("evt-pulse")].filter(
-        (e): e is NonNullable<typeof e> => Boolean(e)
+      [byId.get("evt-kiran"), byId.get("evt-pulse")].filter(
+        (e): e is LiveEventWithSummary => Boolean(e)
       ),
-    []
+    [byId]
   );
-  const stadiumBandEvent = getEventById("evt-apex") ?? EVENTS[1] ?? EVENTS[0];
-  const stadiumBandShow =
-    getShowsForEvent(stadiumBandEvent.id).find(
-      (s) => s.status !== "SOLD_OUT"
-    ) ?? getShowsForEvent(stadiumBandEvent.id)[0];
+  const stadiumBandEvent = byId.get("evt-apex") ?? events[1] ?? events[0];
+  const stadiumBandShow = getEventFirstOpenShow(stadiumBandEvent);
 
   const filteredEvents = useMemo(() => {
-    if (selectedCategory === "All events") return EVENTS;
-    return EVENTS.filter((e) => e.category === selectedCategory);
-  }, [selectedCategory]);
+    if (selectedCategory === "All events") return events;
+    return events.filter((e) => e.category === selectedCategory);
+  }, [events, selectedCategory]);
 
   const handleCategorySelect = (category: EventCategory) => {
     setSelectedCategory(category);
@@ -66,6 +93,7 @@ export function HomeDiscoveryClient() {
       <CinematicHero slides={heroSlides} />
 
       <CategoryShowcase
+        events={events}
         activeCategory={selectedCategory}
         onSelectCategory={handleCategorySelect}
       />
@@ -75,7 +103,7 @@ export function HomeDiscoveryClient() {
         secondaryEvents={secondaryPair}
       />
 
-      <HorizontalEventRail events={EVENTS} />
+      <HorizontalEventRail events={events} />
 
       <UpcomingCalendar
         events={filteredEvents}
@@ -85,7 +113,7 @@ export function HomeDiscoveryClient() {
 
       <SignatureEditorialBand
         event={stadiumBandEvent}
-        startingPrice={getLowestPriceForEvent(stadiumBandEvent.id)}
+        startingPrice={getEventStartingPrice(stadiumBandEvent)}
         dateLabel={`${stadiumBandShow?.dayLabel ?? "Sat, 08 May 2027"} · ${stadiumBandShow?.startTime ?? "19:45 IST"}`}
       />
 

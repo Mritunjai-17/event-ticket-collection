@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { DEFAULT_TICKET_CATEGORIES } from "@/data/ticketCategories";
 import { useBookingStore } from "@/store/bookingStore";
 import { useExperienceStore } from "@/store/experienceStore";
 import type { SeatData } from "@/types/seat";
@@ -11,6 +12,8 @@ import type { ShowTicketCategory } from "@/types/show";
 import { getArenaTextures } from "@/utils/proceduralTextures";
 import { createRealisticSeatGeometries } from "@/utils/seatGeometry";
 import { scrollTimelineState } from "@/utils/scrollTimelineState";
+
+const NOOP_RAYCAST = () => null;
 
 interface InstancedSeatsProps {
   seats: SeatData[];
@@ -59,6 +62,9 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
 
   const categoryColorMap = useMemo(() => {
     const map = new Map<string, THREE.Color>();
+    for (const [id, fallback] of Object.entries(DEFAULT_TICKET_CATEGORIES)) {
+      map.set(id, new THREE.Color(fallback.color));
+    }
     for (const c of categories) {
       map.set(c.id, new THREE.Color(c.color));
     }
@@ -129,9 +135,13 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
       const isHovered = seat.id === hoveredSeatId;
       const isUnavailable = seat.availability !== "AVAILABLE";
 
-      if (seat.category === "VIP") naturalCol.copy(NATURAL_VIP);
-      else if (seat.category === "PREMIUM") naturalCol.copy(NATURAL_NAVY);
-      else naturalCol.copy(NATURAL_CHARCOAL);
+      if (seat.category === "VVIP" || seat.category === "VIP") {
+        naturalCol.copy(NATURAL_VIP);
+      } else if (seat.category === "GOLD" || seat.category === "PREMIUM") {
+        naturalCol.copy(NATURAL_NAVY);
+      } else {
+        naturalCol.copy(NATURAL_CHARCOAL);
+      }
 
       if (isSelected) {
         matrixCol.copy(SELECTED_COLOR);
@@ -270,7 +280,11 @@ export function InstancedSeats({ seats, categories }: InstancedSeatsProps) {
         onPointerMove={handlePointerMove}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
-        raycast={seatsInteractive ? undefined : () => null}
+        raycast={
+          seatsInteractive
+            ? THREE.InstancedMesh.prototype.raycast
+            : NOOP_RAYCAST
+        }
       >
         <meshStandardMaterial
           ref={upholsteryMatRef}

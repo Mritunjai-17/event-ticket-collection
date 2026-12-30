@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, User } from "lucide-react";
 import { getEventById } from "@/data/events";
 import { getShowById } from "@/data/shows";
-import { formatINR } from "@/data/ticketCategories";
+import { DEFAULT_TICKET_CATEGORIES, formatINR } from "@/data/ticketCategories";
 import { VENUE_CONFIGS } from "@/data/venues";
 import {
   confirmBackendBooking,
+  fetchUnavailableSeatIds,
   getOrCreateHolderKey,
   holdShowSeats,
 } from "@/lib/backendClient";
@@ -26,14 +27,23 @@ export function BookingSummary() {
   const [confirmingBooking, setConfirmingBooking] = useState(false);
   const [holdError, setHoldError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const bookingConfirmedRef = useRef(false);
 
   const selectedEventId = useBookingStore((s) => s.selectedEventId);
   const selectedShowId = useBookingStore((s) => s.selectedShowId);
   const selectedSeatIds = useBookingStore((s) => s.selectedSeatIds);
+  const liveEvent = useBookingStore((s) => s.liveEvent);
   const liveShow = useBookingStore((s) => s.liveShow);
+  const liveVenue = useBookingStore((s) => s.liveVenue);
   const liveUnavailableSeatIds = useBookingStore(
     (s) => s.liveUnavailableSeatIds
   );
+  const setLiveUnavailableSeatIds = useBookingStore(
+    (s) => s.setLiveUnavailableSeatIds
+  );
+  const setHeldSeats = useBookingStore((s) => s.setHeldSeats);
+  const clearHeldSeats = useBookingStore((s) => s.clearHeldSeats);
+  const releaseHeldSeats = useBookingStore((s) => s.releaseHeldSeats);
   const clearSelectedSeats = useBookingStore((s) => s.clearSelectedSeats);
 
   const user = useDemoAuthStore((s) => s.user);
@@ -41,14 +51,23 @@ export function BookingSummary() {
   const openAccountDrawer = useDemoAuthStore((s) => s.openAccountDrawer);
   const saveDemoBooking = useDemoAuthStore((s) => s.saveDemoBooking);
 
-  const event = selectedEventId ? getEventById(selectedEventId) : undefined;
+  const event =
+    selectedEventId && liveEvent?.id === selectedEventId
+      ? liveEvent
+      : selectedEventId
+        ? getEventById(selectedEventId)
+        : undefined;
   const show =
     selectedShowId && liveShow?.id === selectedShowId
       ? liveShow
       : selectedShowId
         ? getShowById(selectedShowId)
         : undefined;
-  const venue = show ? VENUE_CONFIGS[show.venueConfigId] : undefined;
+  const venue = show
+    ? liveVenue?.id === show.venueConfigId
+      ? liveVenue
+      : VENUE_CONFIGS[show.venueConfigId]
+    : undefined;
 
   const selectedSeats = useMemo(
     () =>
@@ -61,18 +80,36 @@ export function BookingSummary() {
       selectedEventId,
       selectedShowId,
       selectedSeatIds,
+      liveEvent,
       liveShow,
       liveUnavailableSeatIds,
     ]
   );
+
+  useEffect(() => {
+    const onPageHide = () => {
+      if (!bookingConfirmedRef.current) {
+        releaseHeldSeats(undefined, true);
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (!bookingConfirmedRef.current) {
+        releaseHeldSeats(undefined, true);
+      }
+    };
+  }, [releaseHeldSeats]);
 
   const handleProceedToPayment = async () => {
     if (!show || selectedSeats.length === 0) return;
     setHoldError(null);
     setConfirmError(null);
     setHoldingSeats(true);
+    bookingConfirmedRef.current = false;
     try {
       const holderKey = getOrCreateHolderKey();
+      const seatIdsToHold = selectedSeats.map((s) => s.id);
       const holdResult = await holdShowSeats(
         show.id,
         selectedSeats.map((s) => ({
@@ -81,18 +118,33 @@ export function BookingSummary() {
           category: s.category,
           price: s.price,
         })),
-        holderKey
+        holderKey,
+        10
       );
       if (!holdResult.ok) {
         setHoldError(
           holdResult.conflictMessage ||
             "Some selected seats are no longer available. Please re-select seats."
         );
+        if (holdResult.isConflict) {
+          const freshIds = await fetchUnavailableSeatIds(show.id);
+          if (freshIds) {
+            setLiveUnavailableSeatIds(freshIds);
+          }
+        }
         return;
       }
+      setHeldSeats(show.id, seatIdsToHold);
       setPaymentOpen(true);
     } finally {
       setHoldingSeats(false);
+    }
+  };
+
+  const handleClosePayment = () => {
+    setPaymentOpen(false);
+    if (!bookingConfirmedRef.current) {
+      releaseHeldSeats();
     }
   };
 
@@ -139,6 +191,7 @@ export function BookingSummary() {
         <div className="flex flex-wrap items-center gap-6 text-[14px]">
           <Link
             href={`/events/${event.slug}/book?show=${show.id}`}
+            onClick={() => releaseHeldSeats(undefined, true)}
             className="inline-flex h-10 items-center gap-1.5 font-semibold text-[#191919] transition-colors hover:text-[#E85336]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -146,6 +199,7 @@ export function BookingSummary() {
           </Link>
           <Link
             href={`/events/${event.slug}`}
+            onClick={() => releaseHeldSeats(undefined, true)}
             className="inline-flex h-10 items-center text-[#767671] transition-colors hover:text-[#191919]"
           >
             Return to Event
@@ -192,18 +246,24 @@ export function BookingSummary() {
               </button>
             </div>
             {user ? (
-              <div className="mt-3 grid grid-cols-1 gap-2 text-[14px] sm:grid-cols-3">
-                <div>
+              <div className="mt-3 grid grid-cols-1 gap-4 text-[14px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
+                <div className="min-w-0">
                   <p className="text-[12px] text-[#767671]">Name</p>
-                  <p className="font-semibold text-[#191919]">{user.name}</p>
+                  <p className="font-semibold break-words text-[#191919]">
+                    {user.name}
+                  </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[12px] text-[#767671]">Email</p>
-                  <p className="font-medium text-[#191919]">{user.email}</p>
+                  <p className="font-medium break-all text-[#191919]">
+                    {user.email}
+                  </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[12px] text-[#767671]">Mobile</p>
-                  <p className="font-medium text-[#191919]">{user.phone}</p>
+                  <p className="font-medium break-words text-[#191919]">
+                    {user.phone}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -234,7 +294,11 @@ export function BookingSummary() {
                       Seat {seat.seatNumber}
                     </p>
                     <p className="text-[13px] text-[#767671]">
-                      {seat.category} tier
+                      {show.ticketCategories.find((c) => c.id === seat.category)
+                        ?.label ??
+                        DEFAULT_TICKET_CATEGORIES[seat.category]?.label ??
+                        seat.category}{" "}
+                      tier
                     </p>
                   </div>
                   <span className="font-semibold text-[#191919] tabular-nums">
@@ -296,7 +360,7 @@ export function BookingSummary() {
 
       <PaymentPlaceholder
         isOpen={paymentOpen}
-        onClose={() => setPaymentOpen(false)}
+        onClose={handleClosePayment}
         eventTitle={event.title}
         totalFormatted={formatINR(totals.total)}
         isSubmitting={confirmingBooking}
@@ -324,13 +388,23 @@ export function BookingSummary() {
                 rowLabel: s.rowLabel,
                 seatNumber: s.seatNumber,
                 category: s.category,
+                price: s.price,
               })),
             });
 
             if (apiResult.errorMessage) {
               setConfirmError(apiResult.errorMessage);
+              if (apiResult.isConflict) {
+                const freshIds = await fetchUnavailableSeatIds(show.id);
+                if (freshIds) {
+                  setLiveUnavailableSeatIds(freshIds);
+                }
+              }
               return;
             }
+
+            bookingConfirmedRef.current = true;
+            clearHeldSeats();
 
             if (apiResult.booking) {
               saveDemoBooking(apiResult.booking);

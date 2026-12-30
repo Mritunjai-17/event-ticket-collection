@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DEFAULT_TICKET_CATEGORIES } from "@/data/ticketCategories";
 import type {
   GeneratedSectionSummary,
   SeatAvailability,
@@ -32,7 +33,10 @@ export function generateCanonicalSeats(
   const focal = venue.stageConfiguration.stageFocalPoint;
 
   venue.seatingSections.forEach((sec, secIdx) => {
-    const price = categoryPriceMap.get(sec.category) ?? 1499;
+    const price =
+      categoryPriceMap.get(sec.category) ??
+      DEFAULT_TICKET_CATEGORIES[sec.category]?.price ??
+      4500;
     let availableCount = 0;
     let sumX = 0;
     let sumY = 0;

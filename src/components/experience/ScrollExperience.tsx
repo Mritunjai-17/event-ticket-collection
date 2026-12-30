@@ -7,7 +7,11 @@ import { AccessibleSeatList } from "@/components/seating/AccessibleSeatList";
 import { AccessibleSeatMatrix2D } from "@/components/seating/AccessibleSeatMatrix2D";
 import { SeatMatrix } from "@/components/seating/SeatMatrix";
 import { SeatTooltip } from "@/components/seating/SeatTooltip";
-import { fetchLiveShowVenueState } from "@/lib/backendClient";
+import { resolveShowTicketCategories } from "@/data/ticketCategories";
+import {
+  fetchLiveShowVenueState,
+  fetchUnavailableSeatIds,
+} from "@/lib/backendClient";
 import { useBookingStore } from "@/store/bookingStore";
 import { useExperienceStore } from "@/store/experienceStore";
 import type { EventItem } from "@/types/event";
@@ -40,8 +44,13 @@ export function ScrollExperience({
   const [fallbackMode, setFallbackMode] = useState(false);
 
   const selectEventAndShow = useBookingStore((s) => s.selectEventAndShow);
+  const setLiveEventData = useBookingStore((s) => s.setLiveEventData);
   const setLiveVenueData = useBookingStore((s) => s.setLiveVenueData);
+  const setLiveUnavailableSeatIds = useBookingStore(
+    (s) => s.setLiveUnavailableSeatIds
+  );
   const liveShow = useBookingStore((s) => s.liveShow);
+  const liveVenue = useBookingStore((s) => s.liveVenue);
   const liveUnavailableSeatIds = useBookingStore(
     (s) => s.liveUnavailableSeatIds
   );
@@ -73,14 +82,28 @@ export function ScrollExperience({
   );
 
   useEffect(() => {
-    selectEventAndShow(event.id, show.id);
+    selectEventAndShow(event.id, show.id, event);
+    setLiveEventData(event);
 
     let cancelled = false;
     fetchLiveShowVenueState(show.id).then((live) => {
       if (!cancelled && live) {
-        setLiveVenueData(live.show, live.unavailableSeatIds);
+        setLiveVenueData(live.show, live.venue, live.unavailableSeatIds);
       }
     });
+
+    const refreshUnavailable = () => {
+      if (document.visibilityState === "hidden") return;
+      fetchUnavailableSeatIds(show.id).then((seatIds) => {
+        if (!cancelled && seatIds) {
+          setLiveUnavailableSeatIds(seatIds);
+        }
+      });
+    };
+
+    const pollTimer = window.setInterval(refreshUnavailable, 12000);
+    window.addEventListener("focus", refreshUnavailable);
+    document.addEventListener("visibilitychange", refreshUnavailable);
 
     const prevBodyBg = document.body.style.backgroundColor;
     const prevOverscroll = document.documentElement.style.overscrollBehaviorY;
@@ -94,14 +117,19 @@ export function ScrollExperience({
 
     return () => {
       cancelled = true;
+      window.clearInterval(pollTimer);
+      window.removeEventListener("focus", refreshUnavailable);
+      document.removeEventListener("visibilitychange", refreshUnavailable);
       document.body.style.backgroundColor = prevBodyBg;
       document.documentElement.style.overscrollBehaviorY = prevOverscroll;
       resetExperienceState();
     };
   }, [
-    event.id,
+    event,
     resetExperienceState,
     selectEventAndShow,
+    setLiveEventData,
+    setLiveUnavailableSeatIds,
     setLiveVenueData,
     setGraphicsQuality,
     setPrefersReducedMotion,
@@ -109,11 +137,21 @@ export function ScrollExperience({
   ]);
 
   const effectiveShow = liveShow?.id === show.id ? liveShow : show;
+  const effectiveVenue =
+    liveVenue?.id === effectiveShow.venueConfigId ? liveVenue : venue;
+  const orderedCategories = useMemo(
+    () => resolveShowTicketCategories(effectiveShow.ticketCategories),
+    [effectiveShow.ticketCategories]
+  );
 
   const canonical = useMemo(
     () =>
-      generateCanonicalSeats(venue, effectiveShow, liveUnavailableSeatIds),
-    [venue, effectiveShow, liveUnavailableSeatIds]
+      generateCanonicalSeats(
+        effectiveVenue,
+        effectiveShow,
+        liveUnavailableSeatIds
+      ),
+    [effectiveVenue, effectiveShow, liveUnavailableSeatIds]
   );
 
   const handleLenisReady = useCallback((lenis: Lenis | null) => {
@@ -243,7 +281,7 @@ export function ScrollExperience({
       {!fallbackMode && (
         <MasterScrollTimeline
           trackRef={trackRef}
-          venue={venue}
+          venue={effectiveVenue}
           onLenisReady={handleLenisReady}
         />
       )}
@@ -252,11 +290,11 @@ export function ScrollExperience({
       {!fallbackMode && (
         <div className="fixed inset-0 z-0 h-[100dvh] w-screen overflow-hidden">
           <VenueCanvas
-            venue={venue}
+            venue={effectiveVenue}
             theme={event.theme}
             seats={canonical.seats}
             sections={canonical.sections}
-            categories={show.ticketCategories}
+            categories={orderedCategories}
             onFallbackRequested={() => {
               setFallbackMode(true);
               setExperienceState("MATRIX_READY");
@@ -270,7 +308,7 @@ export function ScrollExperience({
               <div className="space-y-2 text-center">
                 <div className="mx-auto h-6 w-6 animate-spin rounded-full border-2 border-[#E85336] border-t-transparent" />
                 <p className="text-[13px] text-[#B5B7BF]">
-                  Preparing {venue.name}...
+                  Preparing {effectiveVenue.name}...
                 </p>
               </div>
             </div>
@@ -280,8 +318,8 @@ export function ScrollExperience({
 
       <VenueExperienceHeader
         event={event}
-        show={show}
-        venueName={venue.name}
+        show={effectiveShow}
+        venueName={effectiveVenue.name}
         onExploreClick={handleBackToVenue}
         onSkipToSeats={handleSkipToSeats}
         onSeatViewClick={handleSeatViewShortcut}
@@ -299,10 +337,10 @@ export function ScrollExperience({
       {/* Synchronized 2D Matrix Fallback / Optional Accessibility View */}
       {(fallbackMode || is2DMatrixFallbackOpen) && (
         <AccessibleSeatMatrix2D
-          venue={venue}
+          venue={effectiveVenue}
           seats={canonical.seats}
           sections={canonical.sections}
-          categories={show.ticketCategories}
+          categories={orderedCategories}
           isHardFallback={fallbackMode}
           onClose={() => set2DMatrixFallbackOpen(false)}
         />
@@ -311,7 +349,7 @@ export function ScrollExperience({
       <VenueExplorationOverlay
         sections={canonical.sections}
         seats={canonical.seats}
-        categories={show.ticketCategories}
+        categories={orderedCategories}
         onSkipToSeats={handleSkipToSeats}
         onSelectStandSeats={handleSelectStandSeats}
         onResetOverview={handleBackToVenue}
@@ -319,11 +357,11 @@ export function ScrollExperience({
       <SeatTooltip
         seatMap={canonical.seatMap}
         sectionMap={canonical.sectionMap}
-        categories={show.ticketCategories}
+        categories={orderedCategories}
       />
       <SeatMatrix
         event={event}
-        show={show}
+        show={{ ...effectiveShow, ticketCategories: orderedCategories }}
         seats={canonical.seats}
         seatMap={canonical.seatMap}
         sections={canonical.sections}

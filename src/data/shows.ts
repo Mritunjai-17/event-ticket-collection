@@ -1,10 +1,11 @@
+import { SEAT_CATEGORY_IDS, type SeatCategoryId } from "@/types/seat";
 import type { ShowItem, ShowTicketCategory } from "@/types/show";
 import { DEFAULT_TICKET_CATEGORIES } from "./ticketCategories";
 
 function buildCategories(
-  prices: Partial<Record<"VIP" | "PREMIUM" | "STANDARD" | "ECONOMY", number>>
+  prices: Partial<Record<SeatCategoryId, number>>
 ): ShowTicketCategory[] {
-  return (["VIP", "PREMIUM", "STANDARD", "ECONOMY"] as const).map((key) => ({
+  return SEAT_CATEGORY_IDS.map((key) => ({
     ...DEFAULT_TICKET_CATEGORIES[key],
     price: prices[key] ?? DEFAULT_TICKET_CATEGORIES[key].price,
   }));
@@ -25,12 +26,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.08,
     availabilitySeed: 1011,
     soldRatio: 0.24,
-    ticketCategories: buildCategories({
-      VIP: 4999,
-      PREMIUM: 2999,
-      STANDARD: 1499,
-      ECONOMY: 799,
-    }),
+    ticketCategories: buildCategories({}),
   },
   {
     id: "show-nova-2",
@@ -46,10 +42,13 @@ export const SHOWS: ShowItem[] = [
     availabilitySeed: 1022,
     soldRatio: 0.56,
     ticketCategories: buildCategories({
-      VIP: 5499,
-      PREMIUM: 3299,
-      STANDARD: 1699,
-      ECONOMY: 899,
+      VVIP: 150000,
+      VIP: 88000,
+      GOLD: 48000,
+      PREMIUM: 24000,
+      SILVER: 10500,
+      STANDARD: 5000,
+      ECONOMY: 1800,
     }),
   },
   {
@@ -83,10 +82,13 @@ export const SHOWS: ShowItem[] = [
     availabilitySeed: 2011,
     soldRatio: 0.31,
     ticketCategories: buildCategories({
-      VIP: 5999,
-      PREMIUM: 3499,
-      STANDARD: 1799,
-      ECONOMY: 899,
+      VVIP: 150000,
+      VIP: 85000,
+      GOLD: 45000,
+      PREMIUM: 22000,
+      SILVER: 9500,
+      STANDARD: 4500,
+      ECONOMY: 1500,
     }),
   },
   {
@@ -103,10 +105,13 @@ export const SHOWS: ShowItem[] = [
     availabilitySeed: 2022,
     soldRatio: 0.48,
     ticketCategories: buildCategories({
-      VIP: 5499,
-      PREMIUM: 3199,
-      STANDARD: 1599,
-      ECONOMY: 799,
+      VVIP: 140000,
+      VIP: 80000,
+      GOLD: 42000,
+      PREMIUM: 20000,
+      SILVER: 9000,
+      STANDARD: 4200,
+      ECONOMY: 1500,
     }),
   },
 
@@ -124,12 +129,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.08,
     availabilitySeed: 3011,
     soldRatio: 0.22,
-    ticketCategories: buildCategories({
-      VIP: 4599,
-      PREMIUM: 2799,
-      STANDARD: 1399,
-      ECONOMY: 799,
-    }),
+    ticketCategories: buildCategories({}),
   },
   {
     id: "show-solaris-2",
@@ -144,12 +144,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.08,
     availabilitySeed: 3022,
     soldRatio: 0.28,
-    ticketCategories: buildCategories({
-      VIP: 4599,
-      PREMIUM: 2799,
-      STANDARD: 1399,
-      ECONOMY: 799,
-    }),
+    ticketCategories: buildCategories({}),
   },
 
   // Kiran Desai: Unscripted Nights
@@ -166,12 +161,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.06,
     availabilitySeed: 4011,
     soldRatio: 1.0,
-    ticketCategories: buildCategories({
-      VIP: 3499,
-      PREMIUM: 2199,
-      STANDARD: 1199,
-      ECONOMY: 699,
-    }),
+    ticketCategories: buildCategories({}),
   },
   {
     id: "show-kiran-2",
@@ -186,12 +176,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.06,
     availabilitySeed: 4022,
     soldRatio: 0.26,
-    ticketCategories: buildCategories({
-      VIP: 3499,
-      PREMIUM: 2199,
-      STANDARD: 1199,
-      ECONOMY: 699,
-    }),
+    ticketCategories: buildCategories({}),
   },
   {
     id: "show-kiran-3",
@@ -206,12 +191,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.06,
     availabilitySeed: 4033,
     soldRatio: 0.52,
-    ticketCategories: buildCategories({
-      VIP: 3499,
-      PREMIUM: 2199,
-      STANDARD: 1199,
-      ECONOMY: 699,
-    }),
+    ticketCategories: buildCategories({}),
   },
 
   // Pulse Symphonic Odyssey
@@ -228,12 +208,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.07,
     availabilitySeed: 5011,
     soldRatio: 0.2,
-    ticketCategories: buildCategories({
-      VIP: 4299,
-      PREMIUM: 2699,
-      STANDARD: 1499,
-      ECONOMY: 799,
-    }),
+    ticketCategories: buildCategories({}),
   },
   {
     id: "show-pulse-2",
@@ -248,12 +223,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.07,
     availabilitySeed: 5022,
     soldRatio: 0.3,
-    ticketCategories: buildCategories({
-      VIP: 4299,
-      PREMIUM: 2699,
-      STANDARD: 1499,
-      ECONOMY: 799,
-    }),
+    ticketCategories: buildCategories({}),
   },
 
   // Eclipse Pro Championship Night
@@ -270,12 +240,7 @@ export const SHOWS: ShowItem[] = [
     bookingFeePercent: 0.08,
     availabilitySeed: 6011,
     soldRatio: 0.27,
-    ticketCategories: buildCategories({
-      VIP: 6499,
-      PREMIUM: 3599,
-      STANDARD: 1899,
-      ECONOMY: 999,
-    }),
+    ticketCategories: buildCategories({}),
   },
 ];
 
@@ -293,5 +258,5 @@ export function getLowestPriceForEvent(eventId: string): number {
   );
   const all = eventShows.length > 0 ? eventShows : getShowsForEvent(eventId);
   const prices = all.flatMap((s) => s.ticketCategories.map((c) => c.price));
-  return prices.length > 0 ? Math.min(...prices) : 799;
+  return prices.length > 0 ? Math.min(...prices) : 1500;
 }

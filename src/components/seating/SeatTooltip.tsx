@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { PLATFORM_TOKENS, formatINR } from "@/data/ticketCategories";
+import {
+  DEFAULT_TICKET_CATEGORIES,
+  PLATFORM_TOKENS,
+  formatINR,
+} from "@/data/ticketCategories";
 import { useExperienceStore } from "@/store/experienceStore";
 import type { GeneratedSectionSummary, SeatData } from "@/types/seat";
 import type { ShowTicketCategory } from "@/types/show";
@@ -18,6 +22,7 @@ export function SeatTooltip({
   categories,
 }: SeatTooltipProps) {
   const tooltipRef = useRef<HTMLDivElement>(null);
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
   const hoveredSeatId = useExperienceStore((s) => s.hoveredSeatId);
   const hoveredSectionId = useExperienceStore((s) => s.hoveredSectionId);
   const isMatrixInteractive = useExperienceStore((s) => s.isMatrixInteractive);
@@ -28,10 +33,11 @@ export function SeatTooltip({
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      const el = tooltipRef.current;
-      if (!el) return;
       const x = Math.min(window.innerWidth - 248, e.clientX + 16);
       const y = Math.min(window.innerHeight - 124, e.clientY + 16);
+      lastPointerRef.current = { x, y };
+      const el = tooltipRef.current;
+      if (!el) return;
       el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     };
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -45,19 +51,31 @@ export function SeatTooltip({
 
   if (!seat && !section) return null;
 
+  const initialPos = lastPointerRef.current
+    ? `translate3d(${lastPointerRef.current.x}px, ${lastPointerRef.current.y}px, 0)`
+    : "translate3d(-9999px, -9999px, 0)";
+
   const catInfo = seat
     ? categories.find((c) => c.id === seat.category)
     : section
       ? categories.find((c) => c.id === section.category)
       : undefined;
-  const catLabel = catInfo?.label ?? (seat?.category ?? section?.category ?? "");
-  const catColor = catInfo?.color ?? "#E85336";
+  const fallbackCat = seat
+    ? DEFAULT_TICKET_CATEGORIES[seat.category]
+    : section
+      ? DEFAULT_TICKET_CATEGORIES[section.category]
+      : undefined;
+  const catLabel =
+    catInfo?.label ??
+    fallbackCat?.label ??
+    (seat?.category ?? section?.category ?? "");
+  const catColor = catInfo?.color ?? fallbackCat?.color ?? "#E85336";
 
   return (
     <div
       ref={tooltipRef}
       className="pointer-events-none fixed top-0 left-0 z-40 hidden w-60 rounded-[6px] border border-white/[0.1] bg-[#111216]/94 px-3.5 py-3 text-[13px] backdrop-blur-md md:block"
-      style={{ transform: "translate3d(-9999px, -9999px, 0)" }}
+      style={{ transform: initialPos }}
     >
       {seat ? (
         <>

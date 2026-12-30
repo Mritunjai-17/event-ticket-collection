@@ -124,6 +124,50 @@ async function fetchJsonWithTimeout<T>(
   }
 }
 
+export interface LiveEventWithSummary extends EventItem {
+  shows?: ShowItem[];
+  startingPrice?: number;
+}
+
+export async function fetchLiveEvents(filters?: {
+  category?: string;
+  city?: string;
+  featured?: boolean;
+  query?: string;
+}): Promise<LiveEventWithSummary[] | null> {
+  const params = new URLSearchParams();
+  if (filters?.category && filters.category !== "All events") {
+    params.set("category", filters.category);
+  }
+  if (filters?.city && filters.city !== "All Cities") {
+    params.set("city", filters.city);
+  }
+  if (typeof filters?.featured === "boolean") {
+    params.set("featured", String(filters.featured));
+  }
+  if (filters?.query?.trim()) {
+    params.set("query", filters.query.trim());
+  }
+
+  const qs = params.toString();
+  const path = qs ? `/api/events?${qs}` : "/api/events";
+  const res = await fetchJsonWithTimeout<LiveEventWithSummary[]>(
+    path,
+    { method: "GET" },
+    3500
+  );
+
+  if (
+    !res ||
+    res.status >= 400 ||
+    !res.payload.success ||
+    !Array.isArray(res.payload.data)
+  ) {
+    return null;
+  }
+  return res.payload.data;
+}
+
 export async function fetchLiveEventWithShows(slug: string): Promise<{
   event: EventItem;
   shows: ShowItem[];
@@ -158,6 +202,26 @@ export async function fetchLiveShowVenueState(showId: string): Promise<{
   return res.payload.data;
 }
 
+export async function fetchUnavailableSeatIds(
+  showId: string
+): Promise<string[] | null> {
+  const res = await fetchJsonWithTimeout<{ seatIds: string[] }>(
+    `/api/shows/${encodeURIComponent(showId)}/unavailable-seats`,
+    { method: "GET" },
+    3000
+  );
+
+  if (
+    !res ||
+    res.status >= 400 ||
+    !res.payload.success ||
+    !Array.isArray(res.payload.data?.seatIds)
+  ) {
+    return null;
+  }
+  return res.payload.data.seatIds;
+}
+
 export async function holdShowSeats(
   showId: string,
   seats: Array<{
@@ -166,13 +230,18 @@ export async function holdShowSeats(
     category: SeatCategoryId;
     price: number;
   }>,
-  holderKey: string
-): Promise<{ ok: boolean; conflictMessage?: string }> {
+  holderKey: string,
+  holdMinutes?: number
+): Promise<{ ok: boolean; isConflict?: boolean; conflictMessage?: string }> {
   const res = await fetchJsonWithTimeout<unknown>(
     `/api/shows/${encodeURIComponent(showId)}/holds`,
     {
       method: "POST",
-      body: JSON.stringify({ seats, holderKey }),
+      body: JSON.stringify({
+        seats,
+        holderKey,
+        ...(typeof holdMinutes === "number" ? { holdMinutes } : {}),
+      }),
     },
     5000
   );
@@ -183,6 +252,7 @@ export async function holdShowSeats(
   if (res.status === 409) {
     return {
       ok: false,
+      isConflict: true,
       conflictMessage:
         res.payload.error?.message ||
         "One or more selected seats were just reserved by another guest.",
@@ -196,6 +266,45 @@ export async function holdShowSeats(
     };
   }
   return { ok: true };
+}
+
+export async function releaseShowSeats(
+  showId: string,
+  seatIds: string[],
+  holderKey: string,
+  options?: { keepalive?: boolean }
+): Promise<boolean> {
+  if (!showId || seatIds.length === 0 || !holderKey) return false;
+
+  const base = getBackendBaseUrl();
+  if (!base) return false;
+
+  const url = `${base}/api/shows/${encodeURIComponent(showId)}/holds`;
+  const body = JSON.stringify({ seatIds, holderKey });
+
+  if (options?.keepalive) {
+    try {
+      const res = await fetch(url, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  const res = await fetchJsonWithTimeout<unknown>(
+    `/api/shows/${encodeURIComponent(showId)}/holds`,
+    {
+      method: "DELETE",
+      body,
+    },
+    3500
+  );
+  return Boolean(res?.payload.success);
 }
 
 export async function confirmBackendBooking(input: {
@@ -212,9 +321,11 @@ export async function confirmBackendBooking(input: {
     rowLabel: string;
     seatNumber: number;
     category: SeatCategoryId;
+    price: number;
   }>;
 }): Promise<{
   booking: SavedDemoBooking | null;
+  isConflict?: boolean;
   errorMessage?: string;
 }> {
   const res = await fetchJsonWithTimeout<BackendBookingDto>(
@@ -231,12 +342,35 @@ export async function confirmBackendBooking(input: {
   if (res.status >= 400 || !res.payload.success || !res.payload.data) {
     return {
       booking: null,
+      isConflict: res.status === 409,
       errorMessage:
         res.payload.error?.message || "Booking failed on the server.",
     };
   }
 
   return { booking: mapBookingDto(res.payload.data) };
+}
+
+export async function fetchBookingByReference(
+  referenceCode: string
+): Promise<SavedDemoBooking | null> {
+  const clean = referenceCode.trim();
+  if (!clean) return null;
+  const res = await fetchJsonWithTimeout<BackendBookingDto>(
+    `/api/bookings/${encodeURIComponent(clean)}`,
+    { method: "GET" },
+    4000
+  );
+  if (!res || res.status >= 400 || !res.payload.success || !res.payload.data) {
+    return null;
+  }
+  if (
+    res.payload.data.paymentStatus === "CANCELLED" ||
+    res.payload.data.paymentStatus === "REFUNDED"
+  ) {
+    return null;
+  }
+  return mapBookingDto(res.payload.data);
 }
 
 export async function syncUserAndBookings(
@@ -293,12 +427,20 @@ export async function fetchUserBookings(
 
 export async function cancelBackendBooking(
   referenceCode: string
-): Promise<boolean> {
-  if (!referenceCode) return false;
+): Promise<{ ok: boolean; offline?: boolean; errorMessage?: string }> {
+  if (!referenceCode) return { ok: false };
   const res = await fetchJsonWithTimeout<unknown>(
     `/api/bookings/${encodeURIComponent(referenceCode)}`,
     { method: "DELETE" },
     4000
   );
-  return Boolean(res?.payload.success);
+  if (!res) return { ok: false, offline: true };
+  if (res.status >= 400 || !res.payload.success) {
+    return {
+      ok: false,
+      errorMessage:
+        res.payload.error?.message || "Unable to cancel booking on server.",
+    };
+  }
+  return { ok: true };
 }

@@ -8,6 +8,7 @@ import { LogOut, Ticket, Trash2, User, X } from "lucide-react";
 import { formatINR } from "@/data/ticketCategories";
 import {
   cancelBackendBooking,
+  fetchBookingByReference,
   fetchUserBookings,
   syncUserAndBookings,
 } from "@/lib/backendClient";
@@ -31,6 +32,7 @@ export function DemoAccountModals() {
   const openAccountDrawer = useDemoAuthStore((s) => s.openAccountDrawer);
   const signInDemo = useDemoAuthStore((s) => s.signInDemo);
   const signOutDemo = useDemoAuthStore((s) => s.signOutDemo);
+  const saveDemoBooking = useDemoAuthStore((s) => s.saveDemoBooking);
   const hydrateBackendBookings = useDemoAuthStore(
     (s) => s.hydrateBackendBookings
   );
@@ -41,6 +43,9 @@ export function DemoAccountModals() {
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("Bengaluru");
   const [error, setError] = useState<string | null>(null);
+  const [lookupCode, setLookupCode] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [passNotice, setPassNotice] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -95,8 +100,31 @@ export function DemoAccountModals() {
     signInDemo(profile);
 
     const synced = await syncUserAndBookings(profile);
+    if (synced?.user) {
+      signInDemo(synced.user);
+    }
     if (synced?.bookings) {
       hydrateBackendBookings(synced.bookings);
+    }
+  };
+
+  const handleLookupByReference = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = lookupCode.trim().toUpperCase();
+    if (!code) return;
+    setPassNotice(null);
+    setLookupBusy(true);
+    try {
+      const found = await fetchBookingByReference(code);
+      if (!found) {
+        setPassNotice(`No active pass found for code "${code}".`);
+        return;
+      }
+      saveDemoBooking(found);
+      setLookupCode("");
+      setPassNotice(`Loaded pass ${found.referenceCode}.`);
+    } finally {
+      setLookupBusy(false);
     }
   };
 
@@ -350,6 +378,33 @@ export function DemoAccountModals() {
                     </h3>
                   </div>
 
+                  <form
+                    onSubmit={handleLookupByReference}
+                    className="mb-3 flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={lookupCode}
+                      onChange={(e) => setLookupCode(e.target.value)}
+                      placeholder="Find pass by code (e.g. EV-...)"
+                      aria-label="Find pass by reference code"
+                      className="h-9 flex-1 border border-[#DEDDD7] bg-[#FFFFFF] px-3 text-[12.5px] text-[#191919] focus:border-[#E85336] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={lookupBusy || !lookupCode.trim()}
+                      className="h-9 border border-[#DEDDD7] bg-[#FFFFFF] px-3 text-[12px] font-semibold text-[#191919] hover:border-[#191919] disabled:opacity-50"
+                    >
+                      {lookupBusy ? "Finding..." : "Lookup"}
+                    </button>
+                  </form>
+
+                  {passNotice && (
+                    <p className="mb-3 text-[12.5px] font-medium text-[#E85336]">
+                      {passNotice}
+                    </p>
+                  )}
+
                   {savedTickets.length === 0 ? (
                     <div className="border border-dashed border-[#DEDDD7] bg-[#FFFFFF]/60 p-6 text-center">
                       <Ticket className="mx-auto h-5 w-5 text-[#767671]" />
@@ -385,9 +440,19 @@ export function DemoAccountModals() {
                             </div>
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={async () => {
+                                setPassNotice(null);
+                                const res = await cancelBackendBooking(
+                                  pass.referenceCode
+                                );
+                                if (!res.ok && !res.offline) {
+                                  setPassNotice(
+                                    res.errorMessage ||
+                                      "Could not cancel pass on server."
+                                  );
+                                  return;
+                                }
                                 removeDemoBooking(pass.id);
-                                void cancelBackendBooking(pass.referenceCode);
                               }}
                               aria-label="Delete saved demo pass"
                               className="p-1 text-[#767671] hover:text-[#E85336]"

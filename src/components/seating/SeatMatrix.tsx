@@ -19,7 +19,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { formatINR } from "@/data/ticketCategories";
+import { DEFAULT_TICKET_CATEGORIES, formatINR } from "@/data/ticketCategories";
 import { useBookingStore } from "@/store/bookingStore";
 import { useExperienceStore } from "@/store/experienceStore";
 import type { EventItem } from "@/types/event";
@@ -78,6 +78,17 @@ export function SeatMatrix({
   const toggleSeatSelection = useBookingStore((s) => s.toggleSeatSelection);
   const clearSelectedSeats = useBookingStore((s) => s.clearSelectedSeats);
   const clearNotice = useBookingStore((s) => s.clearNotice);
+
+  const categoryLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const [id, fallback] of Object.entries(DEFAULT_TICKET_CATEGORIES)) {
+      map.set(id, fallback.label);
+    }
+    for (const c of show.ticketCategories) {
+      map.set(c.id, c.label);
+    }
+    return map;
+  }, [show.ticketCategories]);
 
   const selectedSeats = useMemo(
     () =>
@@ -168,8 +179,10 @@ export function SeatMatrix({
                 {previewSeat.sectionName} &middot; Row {previewSeat.rowLabel}{" "}
                 Seat {previewSeat.seatNumber}{" "}
                 <span className="font-normal text-[#B5B7BF]">
-                  &middot; {previewSeat.category} &middot;{" "}
-                  {formatINR(previewSeat.price)}
+                  &middot;{" "}
+                  {categoryLabelMap.get(previewSeat.category) ??
+                    previewSeat.category}{" "}
+                  &middot; {formatINR(previewSeat.price)}
                 </span>
               </p>
             )}
@@ -459,7 +472,8 @@ export function SeatMatrix({
                         {seat.seatNumber}
                       </p>
                       <p className="text-[12px] text-[#B5B7BF]">
-                        {seat.category} &middot; {formatINR(seat.price)}
+                        {categoryLabelMap.get(seat.category) ?? seat.category}{" "}
+                        &middot; {formatINR(seat.price)}
                       </p>
                     </div>
                     <div className="flex items-center gap-1">

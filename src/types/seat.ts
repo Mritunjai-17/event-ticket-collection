@@ -1,6 +1,16 @@
 import type { TierLevel } from "./venue";
 
-export type SeatCategoryId = "VIP" | "PREMIUM" | "STANDARD" | "ECONOMY";
+export const SEAT_CATEGORY_IDS = [
+  "VVIP",
+  "VIP",
+  "GOLD",
+  "PREMIUM",
+  "SILVER",
+  "STANDARD",
+  "ECONOMY",
+] as const;
+
+export type SeatCategoryId = (typeof SEAT_CATEGORY_IDS)[number];
 
 export type SeatAvailability = "AVAILABLE" | "UNAVAILABLE";
 

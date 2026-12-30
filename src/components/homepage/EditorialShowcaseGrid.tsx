@@ -3,14 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { getLowestPriceForEvent, getShowsForEvent } from "@/data/shows";
 import { formatINR } from "@/data/ticketCategories";
-import type { EventItem } from "@/types/event";
+import type { LiveEventWithSummary } from "@/lib/backendClient";
+import {
+  getEventFirstOpenShow,
+  getEventStartingPrice,
+} from "@/lib/eventHelpers";
 import { HOMEPAGE_MEDIA_BY_EVENT_ID } from "./homepageMedia";
 
 interface EditorialShowcaseGridProps {
-  leadEvent: EventItem;
-  secondaryEvents: EventItem[];
+  leadEvent: LiveEventWithSummary;
+  secondaryEvents: LiveEventWithSummary[];
 }
 
 export function EditorialShowcaseGrid({
@@ -18,10 +21,8 @@ export function EditorialShowcaseGrid({
   secondaryEvents,
 }: EditorialShowcaseGridProps) {
   const leadMedia = HOMEPAGE_MEDIA_BY_EVENT_ID[leadEvent.id];
-  const leadPrice = getLowestPriceForEvent(leadEvent.id);
-  const leadShow =
-    getShowsForEvent(leadEvent.id).find((s) => s.status !== "SOLD_OUT") ??
-    getShowsForEvent(leadEvent.id)[0];
+  const leadPrice = getEventStartingPrice(leadEvent);
+  const leadShow = getEventFirstOpenShow(leadEvent);
 
   return (
     <section
@@ -102,10 +103,8 @@ export function EditorialShowcaseGrid({
       <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2 lg:gap-12">
         {secondaryEvents.map((event) => {
           const media = HOMEPAGE_MEDIA_BY_EVENT_ID[event.id];
-          const price = getLowestPriceForEvent(event.id);
-          const show =
-            getShowsForEvent(event.id).find((s) => s.status !== "SOLD_OUT") ??
-            getShowsForEvent(event.id)[0];
+          const price = getEventStartingPrice(event);
+          const show = getEventFirstOpenShow(event);
 
           return (
             <Link

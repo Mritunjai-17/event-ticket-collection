@@ -4,6 +4,7 @@ import { useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { DEFAULT_TICKET_CATEGORIES } from "@/data/ticketCategories";
 import { useBookingStore } from "@/store/bookingStore";
 import { useExperienceStore } from "@/store/experienceStore";
 import type { GeneratedSectionSummary } from "@/types/seat";
@@ -18,6 +19,8 @@ import {
   getSectionSignTexture,
 } from "@/utils/proceduralTextures";
 import { scrollTimelineState } from "@/utils/scrollTimelineState";
+
+const NOOP_RAYCAST = () => null;
 
 interface SeatingTiersProps {
   venue: VenueConfiguration;
@@ -57,16 +60,17 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
         : createSteppedSectionGeometry(tpl, 8);
       const overlay = createSectionOverlayGeometry(tpl, 8);
       const catInfo = categoryMap.get(sec.category);
+      const fallbackInfo = DEFAULT_TICKET_CATEGORIES[sec.category];
       const labelTex = getSectionSignTexture(
         sec.code,
-        catInfo?.label ?? sec.category
+        catInfo?.label ?? fallbackInfo?.label ?? sec.category
       );
 
       return {
         sec,
         stepped,
         overlay,
-        catColor: catInfo?.color ?? "#3B82F6",
+        catColor: catInfo?.color ?? fallbackInfo?.color ?? "#3B82F6",
         labelTex,
       };
     });
@@ -138,7 +142,11 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
                   document.body.style.cursor = "auto";
                 }}
                 onClick={(e) => handleSectionClick(e, sec.id)}
-                raycast={sectionsInteractive ? undefined : () => null}
+                raycast={
+                  sectionsInteractive
+                    ? THREE.Mesh.prototype.raycast
+                    : NOOP_RAYCAST
+                }
               >
                 <meshStandardMaterial
                   map={textures?.concreteMap ?? null}
@@ -170,7 +178,9 @@ export function SeatingTiers({ sections, categories }: SeatingTiersProps) {
               }}
               onClick={(e) => handleSectionClick(e, sec.id)}
               raycast={
-                sectionsInteractive && !focusedSectionId ? undefined : () => null
+                sectionsInteractive && !focusedSectionId
+                  ? THREE.Mesh.prototype.raycast
+                  : NOOP_RAYCAST
               }
             >
               <meshBasicMaterial

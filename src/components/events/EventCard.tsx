@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { getLowestPriceForEvent, getShowsForEvent } from "@/data/shows";
 import { formatINR } from "@/data/ticketCategories";
-import type { EventItem } from "@/types/event";
+import type { LiveEventWithSummary } from "@/lib/backendClient";
+import {
+  getEventFirstOpenShow,
+  getEventStartingPrice,
+} from "@/lib/eventHelpers";
 
 interface EventCardProps {
-  event: EventItem;
+  event: LiveEventWithSummary;
   leadFeature?: boolean;
 }
 
 export function EventCard({ event, leadFeature = false }: EventCardProps) {
-  const lowestPrice = getLowestPriceForEvent(event.id);
-  const shows = getShowsForEvent(event.id);
-  const firstOpenShow =
-    shows.find((s) => s.status !== "SOLD_OUT") ?? shows[0];
+  const lowestPrice = getEventStartingPrice(event);
+  const firstOpenShow = getEventFirstOpenShow(event);
 
   if (leadFeature) {
     return (

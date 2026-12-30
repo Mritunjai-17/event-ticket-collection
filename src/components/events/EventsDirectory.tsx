@@ -4,6 +4,10 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { EVENTS } from "@/data/events";
+import {
+  fetchLiveEvents,
+  type LiveEventWithSummary,
+} from "@/lib/backendClient";
 import type { EventCategory } from "@/types/event";
 import { EventCard } from "./EventCard";
 
@@ -27,7 +31,11 @@ const CITIES = [
   "Pune",
 ];
 
-export function EventsDirectory() {
+interface EventsDirectoryProps {
+  initialEvents?: LiveEventWithSummary[];
+}
+
+export function EventsDirectory({ initialEvents }: EventsDirectoryProps) {
   const searchParams = useSearchParams();
   const initialCat =
     (searchParams.get("category") as "All events" | EventCategory | null) ??
@@ -35,6 +43,12 @@ export function EventsDirectory() {
   const initialCity = searchParams.get("city") ?? "All Cities";
   const initialQuery = searchParams.get("q") ?? "";
 
+  const [baseEvents] = useState<LiveEventWithSummary[]>(
+    initialEvents && initialEvents.length > 0 ? initialEvents : EVENTS
+  );
+  const [liveEvents, setLiveEvents] = useState<LiveEventWithSummary[] | null>(
+    null
+  );
   const [category, setCategory] = useState<"All events" | EventCategory>(
     CATEGORIES.includes(initialCat) ? initialCat : "All events"
   );
@@ -52,9 +66,28 @@ export function EventsDirectory() {
     if (paramQ !== null) setQuery(paramQ);
   }, [searchParams]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(
+      () => {
+        fetchLiveEvents({ category, city, query }).then((res) => {
+          if (!cancelled && res) {
+            setLiveEvents(res);
+          }
+        });
+      },
+      query.trim() ? 180 : 0
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [category, city, query]);
+
   const filtered = useMemo(() => {
+    const source = liveEvents ?? baseEvents;
     const q = query.trim().toLowerCase();
-    return EVENTS.filter((evt) => {
+    return source.filter((evt) => {
       if (category !== "All events" && evt.category !== category) return false;
       if (city !== "All Cities" && evt.city !== city) return false;
       if (!q) return true;
@@ -65,7 +98,7 @@ export function EventsDirectory() {
         evt.category.toLowerCase().includes(q)
       );
     });
-  }, [category, city, query]);
+  }, [liveEvents, baseEvents, category, city, query]);
 
   return (
     <div className="site-container py-12 md:py-16 lg:py-20">
