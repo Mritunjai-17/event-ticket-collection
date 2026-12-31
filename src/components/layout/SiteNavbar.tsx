@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, Search, User, X } from "lucide-react";
+import { ArrowRight, Menu, Search, User, X } from "lucide-react";
 import { DemoAccountModals } from "@/components/auth/DemoAccountModals";
 import { useBookingStore } from "@/store/bookingStore";
 import { useDemoAuthStore } from "@/store/demoAuthStore";
@@ -168,21 +168,35 @@ export function SiteNavbar() {
               type="button"
               onClick={() => openAccountDrawer(true)}
               aria-label="Open member account and saved passes"
-              className="hidden h-9 items-center gap-1.5 rounded-[4px] border border-[#DEDDD7] bg-[#FFFFFF] px-3 text-[13px] font-semibold text-[#191919] transition-colors hover:border-[#191919] sm:inline-flex"
+              className="group hidden h-9 items-center gap-2 rounded-[2px] border border-[#DEDDD7] bg-[#FFFFFF] pr-3 pl-1.5 text-[13px] font-semibold text-[#191919] transition-all duration-200 hover:border-[#15171D] active:scale-[0.98] sm:inline-flex"
             >
-              <User className="h-3.5 w-3.5 text-[#E85336]" />
-              <span>{user.name.split(" ")[0]}</span>
+              <span className="relative flex h-6 w-6 items-center justify-center bg-[#15171D] font-display text-[11px] font-bold text-[#F5F4EF] transition-colors duration-200 group-hover:bg-[#E85336]">
+                {user.name.trim().charAt(0).toUpperCase() || "M"}
+              </span>
+              <span className="max-w-[90px] truncate">
+                {user.name.split(" ")[0]}
+              </span>
               {savedTicketsCount > 0 && (
-                <span className="text-[#767671]">({savedTicketsCount})</span>
+                <span className="bg-[#F5F4EF] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#E85336]">
+                  {savedTicketsCount}
+                </span>
               )}
             </button>
           ) : (
             <button
               type="button"
               onClick={() => openSignInModal(true)}
-              className="hidden h-9 items-center rounded-[4px] border border-[#DEDDD7] bg-[#FFFFFF] px-3.5 text-[13px] font-semibold text-[#191919] transition-colors hover:border-[#E85336] hover:text-[#E85336] sm:inline-flex"
+              className="group relative hidden h-9 items-center overflow-hidden rounded-[2px] bg-[#15171D] px-4 text-[13px] font-semibold text-[#F5F4EF] transition-transform duration-150 active:scale-[0.98] sm:inline-flex"
             >
-              Sign in
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 -translate-x-full bg-[#E85336] transition-transform duration-300 ease-out group-hover:translate-x-0"
+              />
+              <span className="relative z-10 inline-flex items-center gap-2">
+                <span className="h-1.5 w-1.5 bg-[#E85336] transition-colors duration-300 group-hover:bg-[#FFFFFF]" />
+                <span>Sign in</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#B5B7BF] transition-all duration-300 group-hover:translate-x-0.5 group-hover:text-white" />
+              </span>
             </button>
           )}
 

@@ -246,8 +246,14 @@ export async function holdShowSeats(
     5000
   );
 
-  // If backend is unconfigured or offline, allow graceful local demo fallback
-  if (!res) return { ok: true };
+  // Do not fake success if the booking server is offline or blocked
+  if (!res) {
+    return {
+      ok: false,
+      conflictMessage:
+        "Unable to reach the booking server. Please check your connection and try again.",
+    };
+  }
 
   if (res.status === 409) {
     return {
@@ -337,7 +343,13 @@ export async function confirmBackendBooking(input: {
     6500
   );
 
-  if (!res) return { booking: null };
+  if (!res) {
+    return {
+      booking: null,
+      errorMessage:
+        "Unable to reach the booking server. Please check your connection and try again.",
+    };
+  }
 
   if (res.status >= 400 || !res.payload.success || !res.payload.data) {
     return {
@@ -371,6 +383,123 @@ export async function fetchBookingByReference(
     return null;
   }
   return mapBookingDto(res.payload.data);
+}
+
+export interface OtpRequestResult {
+  ok: boolean;
+  data?: {
+    sent: boolean;
+    email: string;
+    expiresInMinutes: number;
+    cooldownSeconds: number;
+    isExistingUser: boolean;
+  };
+  errorMessage?: string;
+}
+
+export interface OtpVerifyResult {
+  ok: boolean;
+  user?: DemoUserProfile;
+  bookings?: SavedDemoBooking[];
+  token?: string;
+  errorMessage?: string;
+}
+
+export async function requestUserOtp(input: {
+  email: string;
+  name?: string;
+}): Promise<OtpRequestResult> {
+  const res = await fetchJsonWithTimeout<{
+    sent: boolean;
+    email: string;
+    expiresInMinutes: number;
+    cooldownSeconds: number;
+    isExistingUser: boolean;
+  }>(
+    "/api/users/otp/request",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: input.email.trim(),
+        ...(input.name?.trim() ? { name: input.name.trim() } : {}),
+      }),
+    },
+    12000
+  );
+
+  if (!res) {
+    return {
+      ok: false,
+      errorMessage:
+        "Unable to reach the verification server. Please try again.",
+    };
+  }
+
+  if (res.status >= 400 || !res.payload.success || !res.payload.data) {
+    return {
+      ok: false,
+      errorMessage:
+        res.payload.error?.message || "Unable to send verification code.",
+    };
+  }
+
+  return { ok: true, data: res.payload.data };
+}
+
+export async function verifyUserOtp(input: {
+  email: string;
+  otp: string;
+  name?: string;
+  phone?: string;
+  city?: string;
+}): Promise<OtpVerifyResult> {
+  const res = await fetchJsonWithTimeout<{
+    user: DemoUserProfile;
+    bookings: BackendBookingDto[];
+    token: string;
+  }>(
+    "/api/users/otp/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        email: input.email.trim(),
+        otp: input.otp.trim(),
+        ...(input.name?.trim() ? { name: input.name.trim() } : {}),
+        ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
+        ...(input.city?.trim() ? { city: input.city.trim() } : {}),
+      }),
+    },
+    10000
+  );
+
+  if (!res) {
+    return {
+      ok: false,
+      errorMessage:
+        "Unable to reach the verification server. Please try again.",
+    };
+  }
+
+  if (res.status >= 400 || !res.payload.success || !res.payload.data) {
+    return {
+      ok: false,
+      errorMessage:
+        res.payload.error?.message || "Invalid or expired verification code.",
+    };
+  }
+
+  const activeBookings = (res.payload.data.bookings ?? [])
+    .filter(
+      (b) => b.paymentStatus !== "CANCELLED" && b.paymentStatus !== "REFUNDED"
+    )
+    .map(mapBookingDto);
+
+  return {
+    ok: true,
+    user: res.payload.data.user,
+    bookings: activeBookings,
+    token: res.payload.data.token,
+  };
 }
 
 export async function syncUserAndBookings(
@@ -427,7 +556,12 @@ export async function fetchUserBookings(
 
 export async function cancelBackendBooking(
   referenceCode: string
-): Promise<{ ok: boolean; offline?: boolean; errorMessage?: string }> {
+): Promise<{
+  ok: boolean;
+  offline?: boolean;
+  notFound?: boolean;
+  errorMessage?: string;
+}> {
   if (!referenceCode) return { ok: false };
   const res = await fetchJsonWithTimeout<unknown>(
     `/api/bookings/${encodeURIComponent(referenceCode)}`,
@@ -435,6 +569,9 @@ export async function cancelBackendBooking(
     4000
   );
   if (!res) return { ok: false, offline: true };
+  if (res.status === 404) {
+    return { ok: false, notFound: true };
+  }
   if (res.status >= 400 || !res.payload.success) {
     return {
       ok: false,

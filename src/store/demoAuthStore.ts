@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 export interface DemoUserProfile {
+  id?: string;
   name: string;
   email: string;
   phone: string;
@@ -39,11 +40,15 @@ export interface SavedDemoBooking {
 
 interface DemoAuthState {
   user: DemoUserProfile | null;
+  authToken: string | null;
   savedTickets: SavedDemoBooking[];
   isSignInModalOpen: boolean;
   isAccountDrawerOpen: boolean;
 
-  signInDemo: (profile: Omit<DemoUserProfile, "signedInAt">) => void;
+  signInDemo: (
+    profile: Omit<DemoUserProfile, "signedInAt"> & { signedInAt?: string },
+    token?: string | null
+  ) => void;
   signOutDemo: () => void;
   openSignInModal: (open: boolean) => void;
   openAccountDrawer: (open: boolean) => void;
@@ -56,22 +61,26 @@ export const useDemoAuthStore = create<DemoAuthState>()(
   persist(
     (set) => ({
       user: null,
+      authToken: null,
       savedTickets: [],
       isSignInModalOpen: false,
       isAccountDrawerOpen: false,
 
-      signInDemo: (profile) =>
-        set({
+      signInDemo: (profile, token) =>
+        set((state) => ({
           user: {
             ...profile,
-            signedInAt: new Date().toISOString(),
+            signedInAt: profile.signedInAt || new Date().toISOString(),
           },
+          authToken: token !== undefined ? token : state.authToken,
           isSignInModalOpen: false,
-        }),
+        })),
 
       signOutDemo: () =>
         set({
           user: null,
+          authToken: null,
+          savedTickets: [],
           isAccountDrawerOpen: false,
         }),
 
@@ -96,18 +105,7 @@ export const useDemoAuthStore = create<DemoAuthState>()(
       },
 
       hydrateBackendBookings: (bookings) => {
-        set((state) => {
-          const map = new Map<string, SavedDemoBooking>();
-          for (const b of bookings) {
-            map.set(b.referenceCode, b);
-          }
-          for (const local of state.savedTickets) {
-            if (!map.has(local.referenceCode)) {
-              map.set(local.referenceCode, local);
-            }
-          }
-          return { savedTickets: Array.from(map.values()) };
-        });
+        set({ savedTickets: bookings });
       },
 
       removeDemoBooking: (id) =>
@@ -117,10 +115,19 @@ export const useDemoAuthStore = create<DemoAuthState>()(
     }),
     {
       name: "eventra-demo-account",
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persistedState) => {
+        const state = (persistedState ?? {}) as Partial<DemoAuthState>;
+        return {
+          user: state.user ?? null,
+          authToken: state.authToken ?? null,
+          savedTickets: [],
+        };
+      },
       partialize: (state) => ({
         user: state.user,
-        savedTickets: state.savedTickets,
+        authToken: state.authToken,
       }),
     }
   )

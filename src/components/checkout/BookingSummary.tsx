@@ -268,8 +268,8 @@ export function BookingSummary() {
               </div>
             ) : (
               <p className="mt-3 text-[14px] text-[#767671]">
-                Checking out as guest. Sign in to save your contact details and
-                keep your demo passes stored locally.
+                Checking out as guest. Sign in with email OTP to auto-fill your
+                contact details and access your passes anytime.
               </p>
             )}
           </div>
@@ -392,8 +392,11 @@ export function BookingSummary() {
               })),
             });
 
-            if (apiResult.errorMessage) {
-              setConfirmError(apiResult.errorMessage);
+            if (apiResult.errorMessage || !apiResult.booking) {
+              setConfirmError(
+                apiResult.errorMessage ||
+                  "Unable to confirm booking on the server."
+              );
               if (apiResult.isConflict) {
                 const freshIds = await fetchUnavailableSeatIds(show.id);
                 if (freshIds) {
@@ -405,33 +408,7 @@ export function BookingSummary() {
 
             bookingConfirmedRef.current = true;
             clearHeldSeats();
-
-            if (apiResult.booking) {
-              saveDemoBooking(apiResult.booking);
-            } else {
-              const code = `EV-${String(Date.now()).slice(-6)}`;
-              saveDemoBooking({
-                referenceCode: code,
-                eventId: event.id,
-                eventTitle: event.title,
-                eventSlug: event.slug,
-                venueName: venue?.name ?? event.venueName,
-                city: event.city,
-                dayLabel: show.dayLabel,
-                startTime: show.startTime,
-                seats: selectedSeats.map((s) => ({
-                  sectionName: s.sectionName,
-                  rowLabel: s.rowLabel,
-                  seatNumber: s.seatNumber,
-                  category: s.category,
-                  price: s.price,
-                })),
-                total: totals.total,
-                holderName,
-                holderEmail,
-                holderPhone,
-              });
-            }
+            saveDemoBooking(apiResult.booking);
 
             clearSelectedSeats();
             setPaymentOpen(false);
